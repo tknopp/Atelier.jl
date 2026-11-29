@@ -11,13 +11,15 @@ module Atelier
 
 using Bonito, WGLMakie, Webviews, Sockets
 using Bonito: DOM, SVG, onjs
-using Base64: base64encode
+using Base64: base64encode, base64decode
+using InteractiveUtils: clipboard
 
 include("theme.jl")
 include("css.jl")
 include("components.jl")
 include("widgets.jl")
 include("shell.jl")
+include("desktop.jl")
 
 export AtelierTheme, theme_neutral, theme_uzl, theme_tuhh, with_logo, dark, makie_theme, viewer_theme, css_vars
 export AtelierPage, ViewContext, AtelierApp, app_view, serve, run_window, palette, live_loop, live_flag
@@ -26,5 +28,7 @@ export panel, body, field, kv, chip, button, slider, range_slider, select, segme
        textinput, progressbar
 export disable, validation, allvalid
 export row, column, grid, checkbox, radio, numberinput, tabs, modal, hovertip, Toasts, toast!, toast_area
+export FileData, openbutton, savebutton, send_download, pick_file, pick_files, pick_folder, pick_save_path
+export keymap, shortcut_label, menu, copy_to_clipboard
 
 end # module

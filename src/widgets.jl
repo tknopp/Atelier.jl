@@ -100,7 +100,8 @@ end
 """
     modal(open::Observable{Bool}, title, content...; actions = nothing, width = 520)
 
-Dialog over the page while `open` is true; closes with ×, a click on the backdrop or Escape.
+Dialog over the page while `open` is true; closes with ×, a click on the backdrop or Escape
+(handled by the app shell).
 """
 function modal(open::Observable{Bool}, title, content...; actions = nothing, width = 520)
     close = js"event => { if (event.target === event.currentTarget) $(open).notify(false); }"
@@ -110,8 +111,7 @@ function modal(open::Observable{Bool}, title, content...; actions = nothing, wid
                     class = "at-modal-head"),
             DOM.div(content...; class = "at-modal-body"),
             actions === nothing ? DOM.span() : DOM.div(actions; class = "at-modal-foot");
-            class = "at-modal", style = "width: min($(css_len(width)), calc(100vw - 48px))",
-            tabindex = "-1", onkeydown = js"event => { if (event.key === 'Escape') $(open).notify(false); }");
+            class = "at-modal", style = "width: min($(css_len(width)), calc(100vw - 48px))");
         class = map(o -> o ? "at-backdrop open" : "at-backdrop", open), onclick = close)
 end
 

@@ -23,12 +23,15 @@ Per-window state handed to every page.
 - `cleanup`: callbacks run when the current view is left (stops live loops)
 - `goto`: id of the page to show; pages may set it to hand over to another page
 - `theme`: active theme; read it while building (`palette(ctx)`, `makie_theme(ctx.theme[])`)
+- `native`: true in a native window (`run_window`), false in a browser; decides between system
+  dialogs and upload/download
 """
 struct ViewContext
     store::Dict{Symbol, Any}
     cleanup::Vector{Function}
     goto::Observable{String}
     theme::Observable{AtelierTheme}
+    native::Bool
 end
 
 """Color tokens of the active theme."""
@@ -64,12 +67,14 @@ end
 
 """
     AtelierApp(pages; title, subtitle = "", themes = [theme_neutral()], dark_mode = true,
-               css = "", status = "", version = "")
+               css = "", status = "", version = "", header = nothing)
 
 - `themes`: the first one is active at start; with more than one, the header shows a switcher
 - `dark_mode`: show a light/dark toggle; the dark variants are derived with `dark(theme)`
 - `css`: additional page CSS of the app, may use the theme variables (`var(--primary)` …)
 - `status`: text in the sidebar foot, e.g. the connected device
+- `header`: optional `(session, ctx) -> DOM` shown in the header, e.g. menus and a `keymap`
+  with app-wide shortcuts
 """
 struct AtelierApp
     pages::Vector{AtelierPage}
@@ -80,12 +85,13 @@ struct AtelierApp
     css::String
     status::String
     version::String
+    header::Union{Nothing, Function}
 end
 
 AtelierApp(pages; title, subtitle = "", themes = [theme_neutral()], dark_mode = true, css = "",
-           status = "", version = "") =
+           status = "", version = "", header = nothing) =
     AtelierApp(collect(AtelierPage, pages), title, subtitle, collect(AtelierTheme, themes), dark_mode,
-               css, status, version)
+               css, status, version, header)
 
 page(app::AtelierApp, id) = app.pages[something(findfirst(p -> p.id == id, app.pages), 1)]
 
@@ -115,13 +121,13 @@ function sidebar(app::AtelierApp, current, theme)
 end
 
 """The `Bonito.App` of a `AtelierApp`, starting on page `start`."""
-function app_view(app::AtelierApp, start = first(app.pages).id)
+function app_view(app::AtelierApp, start = first(app.pages).id; native = false)
     return App(title = app.title) do session
         theme_id = Observable(first(app.themes).id)
         darkmode = Observable(false)
         variants = Dict((t.id, d) => d ? dark(t) : t for t in app.themes for d in (false, true))
         theme = map((id, d) -> variants[(id, d)], theme_id, darkmode)
-        ctx = ViewContext(Dict{Symbol, Any}(), Function[], Observable(page(app, start).id), theme)
+        ctx = ViewContext(Dict{Symbol, Any}(), Function[], Observable(page(app, start).id), theme, native)
         current = ctx.goto
         content = map(current, theme) do id, _
             foreach(f -> f(), ctx.cleanup)
@@ -137,6 +143,11 @@ function app_view(app::AtelierApp, start = first(app.pages).id)
         on(session.on_close) do _
             foreach(f -> f(), ctx.cleanup)
         end
+        # Escape closes the topmost open modal, wherever the focus is.
+        evaljs(session, js"""document.addEventListener('keydown', e => {
+            if (e.key !== 'Escape') return;
+            const open = document.querySelectorAll('.at-backdrop.open');
+            if (open.length) { e.preventDefault(); open[open.length - 1].querySelector('.at-x').click(); } })""")
         # Inline variables on <html> override the :root defaults of the first theme.
         onjs(session, map(t -> [[k, v] for (k, v) in css_vars(t)], theme),
              js"vars => { const s = document.documentElement.style; for (const [k, v] of vars) s.setProperty(k, v); }")
@@ -149,11 +160,12 @@ function app_view(app::AtelierApp, start = first(app.pages).id)
                                DOM.span(DOM.span("Theme"), segmented(theme_id, [t.id => t.label for t in app.themes]);
                                         class = "theme-switch"),
                            toggle; class = "row")
+        extra = app.header === nothing ? DOM.span() : app.header(session, ctx)
         header = DOM.div(
             DOM.div(DOM.div(map(p -> p.group, pg), DOM.span("/"), map(p -> p.title, pg); class = "crumbs"),
                     DOM.h1(map(p -> p.title, pg)),
                     DOM.p(map(p -> p.lede, pg); class = "lede"); class = "titles"),
-            switcher; class = "header")
+            extra, switcher; class = "header")
         statusbar = DOM.div(DOM.span("Backend: Julia $(Base.VERSION)"), DOM.span(map(p -> p.title, pg)),
                             DOM.span(app.version; class = "right"); class = "statusbar")
         css = join((font_face_css(t) for t in app.themes), "\n") * "\n" *
@@ -166,11 +178,14 @@ function app_view(app::AtelierApp, start = first(app.pages).id)
     end
 end
 
-"""Server with the app at `/` and each page directly at `/<id>`."""
-function serve(app::AtelierApp; host = "127.0.0.1", port = 8080)
-    server = Bonito.Server(app_view(app), host, port)
+"""
+Server with the app at `/` and each page directly at `/<id>`. `native = true` tells the pages
+that a native window shows them (system dialogs instead of upload/download).
+"""
+function serve(app::AtelierApp; host = "127.0.0.1", port = 8080, native = false)
+    server = Bonito.Server(app_view(app; native), host, port)
     for p in app.pages
-        Bonito.route!(server, "/" * p.id => app_view(app, p.id))
+        Bonito.route!(server, "/" * p.id => app_view(app, p.id; native))
     end
     return server
 end
@@ -183,7 +198,7 @@ end
 
 """Open the app in a native window (system web view); blocks until the window is closed."""
 function run_window(app::AtelierApp; size = (1440, 900))
-    server = serve(app; port = free_port())
+    server = serve(app; port = free_port(), native = true)
     try
         win = Webview(size; title = app.title)
         navigate!(win, Bonito.online_url(server, "/"))

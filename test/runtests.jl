@@ -47,6 +47,26 @@ using Atelier: Observable, TOKENS, logo_uri, font_face_css, DOM, Bonito
         @test disable(el, true) !== el
     end
 
+    @testset "desktop helpers" begin
+        @test Atelier.applescript_str("a \"b\" \\") == "\"a \\\"b\\\" \\\\\""
+        @test Atelier.powershell_str("it's") == "'it''s'"
+        label = shortcut_label("Mod+Shift+s")
+        @test label == (Sys.isapple() ? "⌘⇧S" : "Ctrl+Shift+S")
+        @test shortcut_label("Escape") == "Escape"
+        @test Atelier.dialog_output(`false`) === nothing
+        @test Atelier.dialog_output(`printf "a\n\nb\n"`) == ["a", "b"]
+        if Sys.isapple()                 # the dialog scripts compile (running them would open dialogs)
+            for script in (Atelier.mac_open_script("Open \"x\"", ["csv", "txt"], true),
+                           Atelier.mac_open_script("Open", nothing, false),
+                           Atelier.mac_folder_script("Folder"), Atelier.mac_save_script("Save", "a b.csv"))
+                out = tempname() * ".scpt"
+                @test success(pipeline(`osacompile -o $out -e $script`; stderr = devnull))
+            end
+        end
+        f = FileData("x.csv", UInt8[1, 2, 3], nothing)
+        @test occursin("3 bytes", sprint(show, f))
+    end
+
     @testset "pages render" begin
         function all_widgets(session, ctx)
             P = palette(ctx)
@@ -65,19 +85,25 @@ using Atelier: Observable, TOKENS, logo_uri, font_face_css, DOM, Bonito
                 tabs(["One" => panel("p", body(kv([("k", "v")]), chip("ok", "ok"))), "Two" => DOM.p("two")]),
                 hovertip(button("Open", open), "tip"), modal(open, "Title", DOM.p("body")),
                 DOM.img(; src = sparkline_uri(rand(20); color = P.primary)),
-                DOM.img(; src = bmp_datauri(rand(8, 8))), toast_area(t))
+                DOM.img(; src = bmp_datauri(rand(8, 8))), toast_area(t),
+                keymap(session, "Mod+S" => open, "Escape" => () -> nothing),
+                menu("File", ["Open" => (open, "Mod+O"), :sep, "Quit" => () -> nothing]),
+                openbutton(session, ctx, "Open", f -> nothing; types = ["csv"], multiple = true),
+                savebutton(session, ctx, "Save", () -> ("a.txt", "hello")))
         end
         app = AtelierApp([AtelierPage("w", "Test", "Widgets", "All widgets.", :grid, all_widgets),
                           AtelierPage("e", "Test", "Error", "Fails.", :warn, (s, c) -> error("boom"))];
                          title = "Test", themes = [theme_neutral(), dark(theme_uzl()), theme_tuhh()])
-        server = serve(app; port = Atelier.free_port())
-        try
-            for path in ("/", "/w", "/e")
-                r = HTTP.get(Bonito.online_url(server, path))
-                @test r.status == 200
+        for native in (false, true)
+            server = serve(app; port = Atelier.free_port(), native)
+            try
+                for path in ("/", "/w", "/e")
+                    r = HTTP.get(Bonito.online_url(server, path))
+                    @test r.status == 200
+                end
+            finally
+                close(server)
             end
-        finally
-            close(server)
         end
     end
 end

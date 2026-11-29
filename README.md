@@ -53,6 +53,7 @@ native toolkit with hundreds of widgets.
 | Forms | `field(…; error)`, `validation`, `allvalid`, `disable` |
 | Containers | `panel`, `tabs`, `modal`, `hovertip`, `Toasts` + `toast!`, `field`, `kv`, `chip`, `progressbar` |
 | Layout | `row`, `column`, `grid`, `figbox` and CSS classes for workspaces, tables, tiles, viewports, toolbars |
+| Desktop | `openbutton`, `savebutton` (system dialogs in a window, upload/download in a browser), `pick_file(s)`, `pick_folder`, `pick_save_path`, `send_download`, `keymap`, `menu`, `copy_to_clipboard` |
 | Graphics without WebGL | `sparkline_uri`, `bmp_datauri`, `svg_datauri` |
 | Plumbing | `live_loop` (stops when the page is left), `detached`, `logerrors` |
 
@@ -83,6 +84,22 @@ A component is a function that returns DOM, takes its state as Observables and s
 with the theme variables (`var(--primary)`, `var(--danger)`, …). `lamp` in
 `examples/gallery.jl` is a complete example in ten lines.
 
+## Desktop integration
+
+The same code runs in a native window (`run_window`) and in a browser (`serve`); `ctx.native`
+tells which, and the file widgets pick the right mechanism:
+
+```julia
+openbutton(session, ctx, "Open …", f -> load(f.bytes); types = ["csv"])      # f::FileData
+savebutton(session, ctx, "Export …", () -> ("result.csv", csv_string))
+keymap(session, "Mod+S" => save, "Escape" => close)                          # Mod = ⌘ / Ctrl
+menu("File", ["Save" => (save, "Mod+S"), :sep, "Quit" => quit])
+```
+
+In a window, files go through the system dialogs (`osascript` on macOS, PowerShell on Windows,
+zenity or kdialog on Linux) and `FileData.path` is set; in a browser, through the upload picker
+and a download. The dialog functions block, so call them from a task (`detached`).
+
 ## Themes
 
 A theme is a set of semantic tokens (`primary`, `accent`, `warn`, `viewer_bg`, … — see
@@ -98,8 +115,8 @@ hides it). Own CSS that sticks to the variables follows automatically.
 
 1. **Foundation** (done): widget contract with `disabled` and validation, own components,
    dark mode derived from the tokens, gallery as live documentation.
-2. **Desktop integration.** File dialogs (open/save) through the web view, menus, keyboard
-   shortcuts, clipboard.
+2. **Desktop integration** (done): files through system dialogs or upload/download, keyboard
+   shortcuts, menus, clipboard. Still open: a native menu bar of the window.
 3. **Widgets, wave 1.** Data table with sorting and filtering, tree, file input, accordion,
    splitter, context menu.
 4. **Widgets, wave 2.** Date picker, color picker, command palette, log console.

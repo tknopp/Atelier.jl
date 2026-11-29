@@ -97,6 +97,52 @@ function containers(session, ctx)
         toast_area(t); gap = 24)
 end
 
+function desktop(session, ctx)
+    t = Toasts()
+    file = Observable{Any}(nothing)
+    notes = Observable("Gain 12 dB, 2.5 kHz, 4 averages")
+    on(f -> toast!(t, "Loaded $(f.name) ($(length(f.bytes)) bytes)"; kind = "ok"), file)
+    csv() = ("measurement.csv", "t,signal\n" * join(("$(i / 10),$(round(sin(i / 5); digits = 4))" for i in 0:50), "\n"))
+    save = Observable(false); copy = Observable(false); about = Observable(false)
+    on(detached() do _
+        name, data = csv()
+        if ctx.native
+            path = pick_save_path(; name)
+            path === nothing || (write(path, data); toast!(t, "Saved $(path)"; kind = "ok"))
+        else
+            send_download(session, data, name)
+        end
+    end, save)
+    on(_ -> (copy_to_clipboard(session, ctx, notes[]); toast!(t, "Copied to clipboard")), copy)
+    preview = map(file) do f
+        f === nothing && return DOM.div("No file loaded yet."; class = "empty")
+        text = String(f.bytes[1:min(end, 600)])
+        DOM.div(kv([("Name", f.name), ("Size", "$(length(f.bytes)) bytes"),
+                    ("Path", something(f.path, "– (browser upload)"))]),
+                DOM.pre(isvalid(text) ? text : "(binary)"; class = "at-pre"); class = "stack-sm")
+    end
+    mode = ctx.native ? "Native window: files go through the system dialogs." :
+                        "Browser: files go through upload and download."
+    return column(
+        keymap(session, "Mod+S" => save, "Mod+Shift+C" => copy, "?" => about),
+        row(menu("File", ["Save CSV" => (save, "Mod+S"), "Copy notes" => (copy, "Mod+Shift+C"), :sep,
+                          "About shortcuts" => (about, "?")]; ic = :file),
+            DOM.span(mode; class = "muted"); gap = 16),
+        grid(
+            panel("Open", body(column(
+                openbutton(session, ctx, "Open text or CSV …", f -> (file[] = f); types = ["csv", "txt", "jl", "md"]),
+                preview; gap = 16))),
+            panel("Save & clipboard", body(column(
+                savebutton(session, ctx, "Save CSV …", csv; on_saved = p -> toast!(t, "Saved $p"; kind = "ok")),
+                field("Notes", textinput(notes)),
+                row(button("Copy notes", copy; ic = :file), DOM.span(shortcut_label("Mod+Shift+C"); class = "at-kbd")),
+                DOM.p("Shortcuts: $(shortcut_label("Mod+S")) saves, $(shortcut_label("Mod+Shift+C")) copies, ? shows them."; class = "muted small");
+                gap = 14))); minwidth = 340),
+        modal(about, "Keyboard shortcuts",
+              kv([(shortcut_label("Mod+S"), "Save CSV"), (shortcut_label("Mod+Shift+C"), "Copy notes"), ("?", "This list")])),
+        toast_area(t); gap = 20)
+end
+
 function plots(session, ctx)
     T = ctx.theme[]
     k = Observable(3)
@@ -125,6 +171,7 @@ end
 const GALLERY = AtelierApp([
         AtelierPage("inputs", "Widgets", "Inputs", "Numbers, choices, toggles and text, all bound to Observables.", :grid, inputs),
         AtelierPage("forms", "Widgets", "Forms", "Validation, disabled state and an own component built on the same contract.", :check, forms),
+        AtelierPage("desktop", "Widgets", "Desktop", "Files, clipboard, menus and keyboard shortcuts, in a window and in the browser.", :file, desktop),
         AtelierPage("containers", "Widgets", "Containers", "Tabs, dialogs, notifications and tooltips.", :steps, containers),
         AtelierPage("plots", "Graphics", "Plots", "Makie figures and light-weight graphics follow the theme.", :wave, plots)];
     title = "Atelier", subtitle = "Widget gallery", themes = [theme_neutral(), theme_uzl(), theme_tuhh()],
