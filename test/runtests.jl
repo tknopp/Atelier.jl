@@ -93,7 +93,8 @@ using Atelier: Observable, TOKENS, logo_uri, font_face_css, DOM, Bonito
         end
         app = AtelierApp([AtelierPage("w", "Test", "Widgets", "All widgets.", :grid, all_widgets),
                           AtelierPage("e", "Test", "Error", "Fails.", :warn, (s, c) -> error("boom"))];
-                         title = "Test", themes = [theme_neutral(), dark(theme_uzl()), theme_tuhh()])
+                         title = "Test", themes = [theme_neutral(), dark(theme_uzl()), theme_tuhh()],
+                         header = (session, ctx) -> menu("App", ["About" => () -> nothing]))
         for native in (false, true)
             server = serve(app; port = Atelier.free_port(), native)
             try
