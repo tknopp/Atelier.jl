@@ -1,0 +1,52 @@
+using Test, Atelier, HTTP
+using Atelier: Observable, TOKENS, logo_uri, font_face_css, DOM, Bonito
+
+@testset "Atelier" begin
+    @testset "themes" begin
+        for t in (theme_neutral(), theme_uzl(), theme_tuhh())
+            @test keys(t.palette) == TOKENS
+            @test all(v -> occursin(r"^#[0-9A-Fa-f]{6}$", v), values(t.palette))
+            @test length(css_vars(t)) == length(TOKENS) + 1
+            @test length(t.signal_colormap) == 7
+            @test logo_uri(t) === nothing
+        end
+        @test occursin("@font-face", font_face_css(theme_uzl()))
+        @test isempty(font_face_css(theme_neutral()))
+        @test_throws ErrorException AtelierTheme("x", "X"; palette = (primary = "#000000",),
+                                                 series = String[], signal_colormap = String[])
+        t = with_logo(theme_neutral(), joinpath(@__DIR__, "..", "assets", "fonts", "OFL-SourceSans3.md"))
+        @test startswith(logo_uri(t), "data:image/png;base64,")
+    end
+
+    @testset "pages render" begin
+        function all_widgets(session, ctx)
+            P = palette(ctx)
+            n = Observable(3); x = Observable(0.5); b = Observable(true); s = Observable("a")
+            lo, hi = Observable(2), Observable(5); open = Observable(false); t = Toasts()
+            toast!(t, "hello"; seconds = 0.1)
+            return column(
+                row(slider(session, n, 1:1:8), range_slider(session, lo, hi, 0:1:10), wrap = true),
+                grid(numberinput(session, x; min = 0, max = 1, step = 0.1, unit = "V"),
+                     numberinput(session, n; min = 1, max = 8), checkbox(b, "on"),
+                     radio(s, ["a" => "A", "b" => "B"]; inline = true),
+                     segmented(s, ["a" => "A", "b" => "B"]), switch(b, "switch"),
+                     select(s, ["a" => "A", "b" => "B"]), textinput(s), progressbar(x); cols = 3),
+                tabs(["One" => panel("p", body(kv([("k", "v")]), chip("ok", "ok"))), "Two" => DOM.p("two")]),
+                hovertip(button("Open", open), "tip"), modal(open, "Title", DOM.p("body")),
+                DOM.img(; src = sparkline_uri(rand(20); color = P.primary)),
+                DOM.img(; src = bmp_datauri(rand(8, 8))), toast_area(t))
+        end
+        app = AtelierApp([AtelierPage("w", "Test", "Widgets", "All widgets.", :grid, all_widgets),
+                          AtelierPage("e", "Test", "Error", "Fails.", :warn, (s, c) -> error("boom"))];
+                         title = "Test", themes = [theme_neutral(), theme_uzl(), theme_tuhh()])
+        server = serve(app; port = Atelier.free_port())
+        try
+            for path in ("/", "/w", "/e")
+                r = HTTP.get(Bonito.online_url(server, path))
+                @test r.status == 200
+            end
+        finally
+            close(server)
+        end
+    end
+end

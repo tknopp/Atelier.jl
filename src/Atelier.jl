@@ -1,0 +1,29 @@
+"""
+GUI toolkit for Julia on Bonito and WGLMakie: themable app shell, two-way bound widgets,
+layout blocks, light-weight graphics and Makie themes that match the page. Runs in a native
+window or in the browser.
+
+    app = AtelierApp([AtelierPage("scan", "Acquisition", "Scan", "…", :measure, build_scan)];
+                     title = "My Lab", themes = [theme_neutral(), theme_uzl()])
+    run_window(app)            # or: wait(serve(app; port = 8080))
+"""
+module Atelier
+
+using Bonito, WGLMakie, Webviews, Sockets
+using Bonito: DOM, SVG, onjs
+using Base64: base64encode
+
+include("theme.jl")
+include("css.jl")
+include("components.jl")
+include("widgets.jl")
+include("shell.jl")
+
+export AtelierTheme, theme_neutral, theme_uzl, theme_tuhh, with_logo, makie_theme, viewer_theme, css_vars
+export AtelierPage, ViewContext, AtelierApp, app_view, serve, run_window, palette, live_loop, live_flag
+export logerrors, detached, icon, bmp_datauri, svg_datauri, sparkline_uri, figbox
+export panel, body, field, kv, chip, button, slider, range_slider, select, segmented, switch,
+       textinput, progressbar
+export row, column, grid, checkbox, radio, numberinput, tabs, modal, hovertip, Toasts, toast!, toast_area
+
+end # module

@@ -1,0 +1,90 @@
+# Atelier.jl
+
+**GUI toolkit for Julia.** Build desktop and browser applications in pure Julia, with
+interactive Makie plots as first-class citizens, a themable look and widgets that are bound
+both ways to Observables. Atelier sits on [Bonito](https://github.com/SimonDanisch/Bonito.jl)
+(DOM, sessions, server) and [WGLMakie](https://docs.makie.org/stable/explanations/backends/wglmakie)
+(plots in the page), and opens apps in a native window through Webviews.jl or serves them to a
+browser.
+
+```julia
+using Atelier, WGLMakie
+
+function scan(session, ctx)
+    k = Observable(3)
+    fig = with_theme(makie_theme(ctx.theme[])) do
+        f = Figure(); lines(f[1, 1], map(k -> sin.(k .* (0:0.01:2π)), k)); f
+    end
+    panel("Scan", body(field("k", slider(session, k, 1:1:8); value = k), figbox(fig; height = "400px")))
+end
+
+app = AtelierApp([AtelierPage("scan", "Acquisition", "Scan", "A first page.", :measure, scan)];
+                 title = "My Lab", themes = [theme_neutral(), theme_uzl(), theme_tuhh()])
+run_window(app)                      # native window; or wait(serve(app; port = 8080))
+```
+
+The widget gallery shows everything in one app:
+
+```sh
+julia --project=examples examples/gallery.jl            # native window
+julia --project=examples examples/gallery.jl --browser  # http://127.0.0.1:8080
+```
+
+## Why another GUI toolkit
+
+| | Atelier | Gtk4.jl / Mousetrap | Genie / Stipple |
+|---|---|---|---|
+| Language of the UI | Julia only | Julia | Julia + Vue templates |
+| Makie plots | embedded, interactive (WGLMakie) | GLMakie inside GTK (Gtk4Makie) | not built in |
+| Look | themes (tokens for HTML and Makie), switchable at run time | system look | Quasar components |
+| Runs as | native window and browser, same code | native window | browser |
+
+Atelier is the right tool for applications around data and plots: instrument and lab software,
+viewers, dashboards, small tools for colleagues. It is not (yet) a general replacement for a
+native toolkit with hundreds of widgets.
+
+## What it provides
+
+| Part | Contents |
+|---|---|
+| Shell | `AtelierApp`, `AtelierPage`: sidebar with grouped pages, header, status bar, one route per page, theme switcher, native window |
+| Themes | `AtelierTheme`: semantic color tokens for CSS and Makie, fonts, logo; `theme_neutral()`, `theme_uzl()`, `theme_tuhh()` |
+| Inputs | `slider`, `range_slider`, `numberinput`, `select`, `segmented`, `radio`, `checkbox`, `switch`, `textinput`, `button` |
+| Containers | `panel`, `tabs`, `modal`, `hovertip`, `Toasts` + `toast!`, `field`, `kv`, `chip`, `progressbar` |
+| Layout | `row`, `column`, `grid`, `figbox` and CSS classes for workspaces, tables, tiles, viewports, toolbars |
+| Graphics without WebGL | `sparkline_uri`, `bmp_datauri`, `svg_datauri` |
+| Plumbing | `live_loop` (stops when the page is left), `detached`, `logerrors` |
+
+Widgets whose value can change from Julia take the `session` as first argument and push the
+change back into the page (`slider(session, x, 1:10)`, `select(session, value, options)`).
+
+## Themes
+
+A theme is a set of semantic tokens (`primary`, `accent`, `warn`, `viewer_bg`, … — see
+`Atelier.TOKENS`) that become CSS variables and drive `makie_theme(t)` / `viewer_theme(t)`.
+Switching rebuilds the current page so plots follow; state that must survive belongs in
+`ctx.store`. Logos are never part of the package: `with_logo(theme_uzl(), "logo.png")`.
+
+## Roadmap
+
+1. **Foundation.** A uniform widget contract (value, `disabled`, label, validation) and a way to
+   write own components that behave like built-in ones; dark mode from the tokens;
+   documentation with live examples.
+2. **Desktop integration.** File dialogs (open/save) through the web view, menus, keyboard
+   shortcuts, clipboard.
+3. **Widgets, wave 1.** Data table with sorting and filtering, tree, file input, accordion,
+   splitter, context menu.
+4. **Widgets, wave 2.** Date picker, color picker, command palette, log console.
+5. **Instrument profile.** Knob, gauge, status lamp, oscilloscope view, wizard, sortable lists.
+
+## Things to know
+
+- Adding or removing Makie plots inside a callback must go through `detached(f)`: WGLMakie
+  inserts plots with a synchronous round trip to the browser, which deadlocks inside the
+  handler of a browser message.
+- Errors in callbacks triggered from the browser are dropped silently; wrap them in `logerrors`.
+
+## Licenses
+
+Code: MIT. `assets/fonts/SourceSans3-*.otf`: Source Sans 3 by Adobe, SIL Open Font License 1.1
+(`assets/fonts/OFL-SourceSans3.md`).
