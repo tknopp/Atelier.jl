@@ -29,10 +29,10 @@ end
 # --- choice widgets ----------------------------------------------------------------------
 
 """Checkbox bound to `value`."""
-function checkbox(value::Observable{Bool}, label)
-    return DOM.label(DOM.span(DOM.span("✓"); class = "at-box"), DOM.span(label);
+function checkbox(value::Observable{Bool}, label; disabled = false)
+    return disable(DOM.label(DOM.span(DOM.span("✓"); class = "at-box"), DOM.span(label);
                      class = map(v -> v ? "at-check on" : "at-check", value),
-                     onclick = js"event => { event.preventDefault(); $(value).notify(!$(value).value); }")
+                     onclick = js"event => { event.preventDefault(); $(value).notify(!$(value).value); }"), disabled)
 end
 
 """
@@ -40,12 +40,12 @@ end
 
 Radio group; `options` is a list of `value => label`.
 """
-function radio(value::Observable{String}, options; inline = false)
+function radio(value::Observable{String}, options; inline = false, disabled = false)
     items = [DOM.label(DOM.span(; class = "at-dot"), DOM.span(label);
                        class = map(x -> x == v ? "at-radio on" : "at-radio", value),
                        onclick = js"event => { event.preventDefault(); $(value).notify($(v)); }")
              for (v, label) in options]
-    return DOM.div(items...; class = inline ? "at-radios inline" : "at-radios")
+    return disable(DOM.div(items...; class = inline ? "at-radios inline" : "at-radios"), disabled)
 end
 
 """
@@ -55,7 +55,7 @@ Number field with − / + buttons and an optional unit. Values are clamped to `m
 rounded to `step`; typing commits on Enter or when the field loses focus.
 """
 function numberinput(session, value::Observable{T}; min = -Inf, max = Inf, step = one(T),
-                     unit = "", digits = T <: Integer ? 0 : Base.max(0, -floor(Int, log10(step)))) where {T <: Real}
+                     unit = "", disabled = false, digits = T <: Integer ? 0 : Base.max(0, -floor(Int, log10(step)))) where {T <: Real}
     fmtv(v) = T <: Integer ? string(v) : string(round(v; digits))
     clampv(v) = T(clamp(round(v / step) * step, min, max))
     commit = Observable("")
@@ -73,11 +73,11 @@ function numberinput(session, value::Observable{T}; min = -Inf, max = Inf, step 
                        if (event.key === 'ArrowDown') { event.preventDefault(); $(dec).notify(true); } }""")
     shown = map(fmtv, value)
     onjs(session, shown, js"s => { const e = $(el); if (e) e.value = s; }")
-    return DOM.div(DOM.button("−"; class = "at-num-btn", onclick = js"event => $(dec).notify(true)"),
-                   el,
-                   isempty(unit) ? DOM.span() : DOM.span(unit; class = "at-num-unit"),
-                   DOM.button("+"; class = "at-num-btn", onclick = js"event => $(inc).notify(true)");
-                   class = "at-num")
+    return disable(DOM.div(DOM.button("−"; class = "at-num-btn", onclick = js"event => $(dec).notify(true)"),
+                           el,
+                           isempty(unit) ? DOM.span() : DOM.span(unit; class = "at-num-unit"),
+                           DOM.button("+"; class = "at-num-btn", onclick = js"event => $(inc).notify(true)");
+                           class = "at-num"), disabled)
 end
 
 # --- containers --------------------------------------------------------------------------

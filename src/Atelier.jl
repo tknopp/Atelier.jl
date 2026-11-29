@@ -19,11 +19,12 @@ include("components.jl")
 include("widgets.jl")
 include("shell.jl")
 
-export AtelierTheme, theme_neutral, theme_uzl, theme_tuhh, with_logo, makie_theme, viewer_theme, css_vars
+export AtelierTheme, theme_neutral, theme_uzl, theme_tuhh, with_logo, dark, makie_theme, viewer_theme, css_vars
 export AtelierPage, ViewContext, AtelierApp, app_view, serve, run_window, palette, live_loop, live_flag
 export logerrors, detached, icon, bmp_datauri, svg_datauri, sparkline_uri, figbox
 export panel, body, field, kv, chip, button, slider, range_slider, select, segmented, switch,
        textinput, progressbar
+export disable, validation, allvalid
 export row, column, grid, checkbox, radio, numberinput, tabs, modal, hovertip, Toasts, toast!, toast_area
 
 end # module

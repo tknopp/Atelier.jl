@@ -6,6 +6,47 @@
 using Atelier, WGLMakie
 using Atelier: DOM, Observable
 
+"""
+    lamp(state::Observable{String}, label; disabled = false)
+
+Example of an own component following the widget contract: state in an Observable, styling
+through theme variables, `disabled` routed through `disable`.
+"""
+function lamp(state::Observable{String}, label; disabled = false)
+    color(s) = s == "ok" ? "var(--accent)" : s == "warn" ? "var(--warn)" : s == "err" ? "var(--danger)" : "var(--neutral)"
+    dot = DOM.span(; style = map(s -> "display: inline-block; width: 14px; height: 14px; border-radius: 50%; " *
+                                      "background: $(color(s)); box-shadow: 0 0 0 4px color-mix(in srgb, $(color(s)) 20%, transparent)", state))
+    return disable(row(dot, DOM.span(label); gap = 12), disabled)
+end
+
+function forms(session, ctx)
+    name = Observable(""); sample = Observable(""); dose = Observable(1.0)
+    locked = Observable(false); start = Observable(false); t = Toasts()
+    name_err = validation(v -> length(strip(v)) >= 2 || "Enter at least two characters", name)
+    sample_err = validation(v -> occursin(r"^S-\d{4}$", v) || "Format S-1234", sample)
+    dose_err = validation(v -> v <= 5 || "Above 5 µl the probe overflows", dose)
+    ok = allvalid(name_err, sample_err, dose_err)
+    blocked = map((o, l) -> !o || l, ok, locked)
+    on(_ -> toast!(t, "Started for $(sample[]) by $(name[])"; kind = "ok"), start)
+    state = map((o, l) -> l ? "off" : o ? "ok" : "warn", ok, locked)
+    return grid(
+        panel("Validation", body(
+            field("Operator", textinput(name; placeholder = "Your name", disabled = locked); error = name_err),
+            field("Sample", textinput(sample; placeholder = "S-0000", disabled = locked); error = sample_err,
+                  hint = "Sample number from the lab journal"),
+            field("Tracer volume", numberinput(session, dose; min = 0, max = 10, step = 0.5, unit = "µl", disabled = locked);
+                  error = dose_err),
+            row(button("Start", start; class = "btn primary", ic = :play, disabled = blocked),
+                switch(locked, "Lock form"); gap = 24))),
+        panel("Own component", body(column(
+            lamp(state, map(s -> s == "ok" ? "Ready to start" : s == "warn" ? "Form incomplete" : "Locked", state)),
+            lamp(Observable("err"), "Interlock open"),
+            lamp(Observable("ok"), "Disabled lamp"; disabled = true),
+            DOM.p("`lamp` is ten lines in examples/gallery.jl: an Observable for the state, theme " *
+                  "variables for the colors and `disable` for the contract."; class = "muted small"); gap = 14))),
+        toast_area(t); minwidth = 340)
+end
+
 function inputs(session, ctx)
     gain = Observable(12); freq = Observable(2.5); avg = Observable(4)
     lo, hi = Observable(20), Observable(80)
@@ -83,6 +124,7 @@ end
 
 const GALLERY = AtelierApp([
         AtelierPage("inputs", "Widgets", "Inputs", "Numbers, choices, toggles and text, all bound to Observables.", :grid, inputs),
+        AtelierPage("forms", "Widgets", "Forms", "Validation, disabled state and an own component built on the same contract.", :check, forms),
         AtelierPage("containers", "Widgets", "Containers", "Tabs, dialogs, notifications and tooltips.", :steps, containers),
         AtelierPage("plots", "Graphics", "Plots", "Makie figures and light-weight graphics follow the theme.", :wave, plots)];
     title = "Atelier", subtitle = "Widget gallery", themes = [theme_neutral(), theme_uzl(), theme_tuhh()],

@@ -13,6 +13,7 @@ Semantic color tokens of a theme. Every token becomes a CSS variable (`primary_d
 - `highlight`: focus rings and markers that must stand out from both primary and accent
 - `sidebar_*`, `logo_bg`: navigation column
 - `viewer_*`: dark viewports for image data (`viewer_on` is a pressed toolbar button)
+- `on_primary`, `on_accent`: text on filled primary/accent controls (optional, default white)
 """
 const TOKENS = (:primary, :primary_dark, :primary_darker, :primary_light, :primary_lighter, :primary_lightest,
                 :accent, :accent_dark, :accent_light, :accent_lighter, :accent_lightest,
@@ -20,7 +21,10 @@ const TOKENS = (:primary, :primary_dark, :primary_darker, :primary_light, :prima
                 :neutral, :border, :divider, :surface, :surface_2,
                 :warn, :warn_dark, :warn_bg, :danger, :danger_dark, :danger_bg, :highlight,
                 :sidebar_bg, :sidebar_fg, :sidebar_hover, :sidebar_mark, :logo_bg,
-                :viewer_bg, :viewer_fg, :viewer_dim, :viewer_line, :viewer_rec, :viewer_on)
+                :viewer_bg, :viewer_fg, :viewer_dim, :viewer_line, :viewer_rec, :viewer_on,
+                :on_primary, :on_accent)
+
+const OPTIONAL_TOKENS = (on_primary = "#FFFFFF", on_accent = "#FFFFFF")
 
 """
     AtelierTheme(id, label; palette, series, signal_colormap, font_family, font_faces, logo)
@@ -45,6 +49,7 @@ end
 
 function AtelierTheme(id, label; palette, series, signal_colormap,
                   font_family = SYSTEM_FONTS, font_faces = Pair{Int, String}[], logo = nothing)
+    palette = merge(OPTIONAL_TOKENS, palette)
     missing_tokens = setdiff(TOKENS, keys(palette))
     isempty(missing_tokens) || error("theme $id lacks tokens $(join(missing_tokens, ", "))")
     return AtelierTheme(id, label, NamedTuple{TOKENS}(Tuple(palette[k] for k in TOKENS)),
@@ -53,6 +58,50 @@ function AtelierTheme(id, label; palette, series, signal_colormap,
 end
 
 Base.show(io::IO, t::AtelierTheme) = print(io, "AtelierTheme(\"", t.id, "\")")
+
+"""
+    dark(theme)
+
+Dark variant of a light theme, derived from its tokens: dark neutral surfaces, light text, and
+brand colors shifted so that the "dark" shades (used for text on tinted backgrounds and for
+hover states) are the high-contrast ones. Viewer and series colors stay, and so does the white
+box behind a logo, since logos are positive versions.
+"""
+function dark(t::AtelierTheme)
+    P = t.palette
+    bg, s1, side = "#14181E", "#1B2027", "#0F1318"
+    shades(c, light, lighter) = (base = light, strong = lighter, strongest = mix(lighter, "#FFFFFF", 0.5),
+                                 weak = c, weaker = mix(c, s1, 0.5), weakest = mix(c, s1, 0.78))
+    p = shades(P.primary, P.primary_light, P.primary_lighter)
+    a = shades(P.accent, P.accent_light, P.accent_lighter)
+    D = (primary = p.base, primary_dark = p.strong, primary_darker = p.strongest,
+         primary_light = p.weak, primary_lighter = p.weaker, primary_lightest = p.weakest,
+         accent = a.base, accent_dark = a.strong, accent_light = a.weak,
+         accent_lighter = a.weaker, accent_lightest = a.weakest,
+         heading = "#F1F4F7", text = "#DCE2E8", text_2 = "#B7C0CA", text_3 = "#5E6874", muted = "#8D97A3",
+         neutral = "#4B5560", border = "#2E353E", divider = "#252B33", surface = s1, surface_2 = bg,
+         warn = P.warn, warn_dark = mix(P.warn, "#FFFFFF", 0.35), warn_bg = mix(P.warn, s1, 0.8),
+         danger = mix(P.danger, "#FFFFFF", 0.15), danger_dark = mix(P.danger, "#FFFFFF", 0.45),
+         danger_bg = mix(P.danger, s1, 0.78), highlight = P.highlight,
+         sidebar_bg = side, sidebar_fg = "#FFFFFF", sidebar_hover = mix(P.primary, side, 0.7),
+         sidebar_mark = P.sidebar_mark,
+         logo_bg = t.logo === nothing ? s1 : P.logo_bg,     # logos are positive versions; wordmarks adapt
+         viewer_bg = P.viewer_bg, viewer_fg = P.viewer_fg, viewer_dim = P.viewer_dim,
+         viewer_line = P.viewer_line, viewer_rec = P.viewer_rec, viewer_on = P.viewer_on,
+         on_primary = "#0B1117", on_accent = "#0B1117")
+    return AtelierTheme(t.id * "-dark", t.label; palette = D, series = t.series,
+                        signal_colormap = t.signal_colormap, font_family = t.font_family,
+                        font_faces = t.font_faces, logo = t.logo)
+end
+
+isdark(t::AtelierTheme) = endswith(t.id, "-dark")
+
+"""Linear blend of two hex colors: `t = 0` gives `a`, `t = 1` gives `b`."""
+function mix(a::AbstractString, b::AbstractString, t::Real)
+    rgb(h) = [parse(Int, h[i:i+1]; base = 16) for i in (2, 4, 6)]
+    c = round.(Int, (1 - t) .* rgb(a) .+ t .* rgb(b))
+    return "#" * join(uppercase(string(x; base = 16, pad = 2)) for x in c)
+end
 
 """Same theme with another logo (themes ship without logos; brand files belong to the app)."""
 with_logo(t::AtelierTheme, logo) = AtelierTheme(t.id, t.label, t.palette, t.series, t.signal_colormap,
@@ -101,6 +150,7 @@ function makie_theme(t::AtelierTheme)
         backgroundcolor = P.surface,
         palette = (color = t.series, patchcolor = t.series),
         Axis = (
+            backgroundcolor = P.surface,
             titlefont = :bold, titlesize = 15, titlecolor = P.heading, titlealign = :left,
             xgridcolor = P.divider, ygridcolor = P.divider,
             leftspinecolor = P.border, bottomspinecolor = P.border,

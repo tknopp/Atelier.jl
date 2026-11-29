@@ -48,15 +48,40 @@ native toolkit with hundreds of widgets.
 | Part | Contents |
 |---|---|
 | Shell | `AtelierApp`, `AtelierPage`: sidebar with grouped pages, header, status bar, one route per page, theme switcher, native window |
-| Themes | `AtelierTheme`: semantic color tokens for CSS and Makie, fonts, logo; `theme_neutral()`, `theme_uzl()`, `theme_tuhh()` |
-| Inputs | `slider`, `range_slider`, `numberinput`, `select`, `segmented`, `radio`, `checkbox`, `switch`, `textinput`, `button` |
+| Themes | `AtelierTheme`: semantic color tokens for CSS and Makie, fonts, logo; `theme_neutral()`, `theme_uzl()`, `theme_tuhh()`, `dark(theme)` |
+| Inputs | `slider`, `range_slider`, `numberinput`, `select`, `segmented`, `radio`, `checkbox`, `switch`, `textinput`, `button`; all with `disabled` |
+| Forms | `field(…; error)`, `validation`, `allvalid`, `disable` |
 | Containers | `panel`, `tabs`, `modal`, `hovertip`, `Toasts` + `toast!`, `field`, `kv`, `chip`, `progressbar` |
 | Layout | `row`, `column`, `grid`, `figbox` and CSS classes for workspaces, tables, tiles, viewports, toolbars |
 | Graphics without WebGL | `sparkline_uri`, `bmp_datauri`, `svg_datauri` |
 | Plumbing | `live_loop` (stops when the page is left), `detached`, `logerrors` |
 
-Widgets whose value can change from Julia take the `session` as first argument and push the
-change back into the page (`slider(session, x, 1:10)`, `select(session, value, options)`).
+## The widget contract
+
+Every input widget follows the same rules, and own components should too:
+
+- The value lives in an `Observable` that the caller passes in and owns.
+- Widgets whose value can change from Julia take the `session` first and push changes back into
+  the page (`slider(session, x, 1:10)`, `select(session, value, options)`).
+- `disabled = true` or `disabled = some_observable` greys the widget out and blocks pointer
+  input; own components get the same with `disable(el, flag)`.
+- Validation: `err = validation(v -> v > 0 || "must be positive", x)` gives an
+  `Observable{String}`; `field("X", widget; error = err)` shows it and marks the input,
+  `allvalid(err1, err2)` is the `Observable{Bool}` to enable a submit button.
+
+```julia
+name = Observable("")
+err  = validation(v -> length(v) >= 2 || "Enter at least two characters", name)
+start = Observable(false)
+column(field("Operator", textinput(name); error = err),
+       button("Start", start; class = "btn primary", disabled = map(!, allvalid(err))))
+```
+
+### Writing components
+
+A component is a function that returns DOM, takes its state as Observables and styles itself
+with the theme variables (`var(--primary)`, `var(--danger)`, …). `lamp` in
+`examples/gallery.jl` is a complete example in ten lines.
 
 ## Themes
 
@@ -65,11 +90,14 @@ A theme is a set of semantic tokens (`primary`, `accent`, `warn`, `viewer_bg`, �
 Switching rebuilds the current page so plots follow; state that must survive belongs in
 `ctx.store`. Logos are never part of the package: `with_logo(theme_uzl(), "logo.png")`.
 
+**Dark mode** comes for free: `dark(theme)` derives a dark variant from any theme's tokens, and
+apps show a light/dark toggle next to the theme switcher (`AtelierApp(…; dark_mode = false)`
+hides it). Own CSS that sticks to the variables follows automatically.
+
 ## Roadmap
 
-1. **Foundation.** A uniform widget contract (value, `disabled`, label, validation) and a way to
-   write own components that behave like built-in ones; dark mode from the tokens;
-   documentation with live examples.
+1. **Foundation** (done): widget contract with `disabled` and validation, own components,
+   dark mode derived from the tokens, gallery as live documentation.
 2. **Desktop integration.** File dialogs (open/save) through the web view, menus, keyboard
    shortcuts, clipboard.
 3. **Widgets, wave 1.** Data table with sorting and filtering, tree, file input, accordion,

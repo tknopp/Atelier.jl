@@ -52,6 +52,9 @@ const ICON_PATHS = Dict(
     :grid     => ["M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"],
     :report   => ["M9 17v-5M13 17V8M17 17v-3", "M3 3h18v18H3z"],
     :scan     => ["M3 12h18", "M3 6h18M3 18h18"],
+    :sun      => ["M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10z",
+                  "M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"],
+    :moon     => ["M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"],
 )
 
 icon(name::Symbol) = SVG.svg((SVG.path(; d) for d in ICON_PATHS[name])...;
@@ -130,22 +133,59 @@ panel(title, body...; extra = nothing, class = "") =
 
 body(children...; class = "") = DOM.div(children...; class = "panel-body $class")
 
-field(label, children...; value = nothing, hint = nothing) =
-    DOM.div(DOM.div(DOM.span(label), value === nothing ? DOM.span() : DOM.span(value; class = "field-value");
-                    class = "field-label"),
-            children...,
-            hint === nothing ? DOM.span() : DOM.div(hint; class = "field-hint");
-            class = "field")
+"""
+    field(label, children...; value, hint, error)
+
+Labelled form row. `value` is shown right of the label, `hint` below the input. `error` is an
+`Observable{String}` (e.g. from `validation`): while it is not empty, the message replaces the
+hint and the input is marked invalid.
+"""
+function field(label, children...; value = nothing, hint = nothing, error = nothing)
+    head = DOM.div(DOM.span(label), value === nothing ? DOM.span() : DOM.span(value; class = "field-value");
+                   class = "field-label")
+    hint_el = hint === nothing ? DOM.span() : DOM.div(hint; class = "field-hint")
+    error === nothing && return DOM.div(head, children..., hint_el; class = "field")
+    msg = map(e -> isempty(e) ? hint_el : DOM.div(e; class = "field-error"), error)
+    return DOM.div(head, children..., msg; class = map(e -> isempty(e) ? "field" : "field invalid", error))
+end
 
 kv(pairs) = DOM.dl((x for (k, v) in pairs for x in (DOM.dt(k), DOM.dd(v)))...; class = "kv")
 
 chip(text, kind = "neutral") = DOM.span(text; class = "chip $kind")
 
 # --- inputs ----------------------------------------------------------------------------
+#
+# Contract for every input widget: the value lives in an Observable passed in by the caller;
+# widgets whose value can change from Julia take the session first and push changes back;
+# `disabled` (Bool or Observable{Bool}) greys the widget out and blocks pointer input.
 
-function button(label, clicked::Observable; class = "btn", ic = nothing, title = "")
-    return DOM.button(ic === nothing ? DOM.span() : icon(ic), label; class, title,
-                      onclick = js"event => $(clicked).notify(true)")
+"""
+    disable(el, flag)
+
+Grey out `el` and block pointer input while `flag` (Bool or `Observable{Bool}`) is true. The
+built-in widgets route their `disabled` keyword here; own components can do the same.
+"""
+disable(el, flag::Bool) = flag ? DOM.div(el; class = "at-w at-disabled") : el
+disable(el, flag::Observable{Bool}) = DOM.div(el; class = map(f -> f ? "at-w at-disabled" : "at-w", flag))
+
+"""
+    validation(check, value) -> Observable{String}
+
+Error message for the current `value`: `check(v)` returns `nothing` (or `true`) when `v` is
+valid, otherwise the message. Pass the result to `field(…; error)`, combine several with
+`allvalid`.
+"""
+function validation(check, value::Observable)
+    msg(v) = (r = check(v); r === nothing || r === true ? "" : string(r))
+    return map(msg, value)
+end
+
+"""`Observable{Bool}` that is true while none of the given error messages is set."""
+allvalid(errors::Observable{String}...) = map((es...) -> all(isempty, es), errors...)
+
+function button(label, clicked::Observable; class = "btn", ic = nothing, title = "", disabled = false)
+    return disable(DOM.button(ic === nothing ? DOM.span() : icon(ic), label; class, title,
+                              onclick = js"event => $(clicked).notify(true)"), disabled)
 end
 
 """
@@ -153,12 +193,12 @@ end
 
 Range input bound both ways to `value`.
 """
-function slider(session, value::Observable{<:Integer}, range)
+function slider(session, value::Observable{<:Integer}, range; disabled = false)
     el = DOM.input(; type = "range", min = first(range), max = last(range), step = step(range),
                    value = value[],
                    oninput = js"event => $(value).notify(parseInt(event.target.value))")
     onjs(session, value, js"v => { const e = $(el); if (e && +e.value !== v) e.value = v; }")
-    return el
+    return disable(el, disabled)
 end
 
 """
@@ -166,7 +206,7 @@ end
 
 Two-thumb slider for an interval `lo ≤ hi` (both `Observable{Int}`).
 """
-function range_slider(session, lo::Observable{Int}, hi::Observable{Int}, range)
+function range_slider(session, lo::Observable{Int}, hi::Observable{Int}, range; disabled = false)
     a, b = first(range), last(range)
     pct(v) = round(100 * (v - a) / (b - a); digits = 2)
     fill = DOM.div(; class = "fill",
@@ -179,13 +219,13 @@ function range_slider(session, lo::Observable{Int}, hi::Observable{Int}, range)
             const l = $(lo).value; if (v < l) { event.target.value = l; return; } $(hi).notify(v); }""")
     onjs(session, lo, js"v => { const e = $(in_lo); if (e && +e.value !== v) e.value = v; }")
     onjs(session, hi, js"v => { const e = $(in_hi); if (e && +e.value !== v) e.value = v; }")
-    return DOM.div(DOM.div(; class = "track"), fill, in_lo, in_hi; class = "range2")
+    return disable(DOM.div(DOM.div(; class = "track"), fill, in_lo, in_hi; class = "range2"), disabled)
 end
 
-function select(value::Observable{String}, options; class = "input")
+function select(value::Observable{String}, options; class = "input", disabled = false)
     opts = [DOM.option(label; value = v, selected = v == value[]) for (v, label) in options]
-    return DOM.select(opts...; class,
-                      onchange = js"event => $(value).notify(event.target.value)")
+    return disable(DOM.select(opts...; class,
+                              onchange = js"event => $(value).notify(event.target.value)"), disabled)
 end
 
 """
@@ -193,10 +233,11 @@ end
 
 Drop-down bound both ways: changes of `value` from Julia also select the option in the page.
 """
-function select(session, value::Observable{String}, options; class = "input")
-    el = select(value, options; class)
+function select(session, value::Observable{String}, options; class = "input", disabled = false)
+    opts = [DOM.option(label; value = v, selected = v == value[]) for (v, label) in options]
+    el = DOM.select(opts...; class, onchange = js"event => $(value).notify(event.target.value)")
     onjs(session, value, js"v => { const e = $(el); if (e && e.value !== v) e.value = v; }")
-    return el
+    return disable(el, disabled)
 end
 
 """
@@ -204,21 +245,21 @@ end
 
 Mutually exclusive buttons; `options` is a list of `value => label`.
 """
-function segmented(value::Observable{String}, options; block = false)
+function segmented(value::Observable{String}, options; block = false, disabled = false)
     btns = [DOM.button(label; class = map(x -> x == v ? "active" : "", value),
                        onclick = js"event => $(value).notify($(v))") for (v, label) in options]
-    return DOM.div(btns...; class = block ? "seg block" : "seg")
+    return disable(DOM.div(btns...; class = block ? "seg block" : "seg"), disabled)
 end
 
-function switch(value::Observable{Bool}, label)
-    return DOM.div(DOM.span(label), DOM.span(; class = "knob");
-                   class = map(v -> v ? "switch on" : "switch", value),
-                   onclick = js"event => $(value).notify(!$(value).value)")
+function switch(value::Observable{Bool}, label; disabled = false)
+    return disable(DOM.div(DOM.span(label), DOM.span(; class = "knob");
+                           class = map(v -> v ? "switch on" : "switch", value),
+                           onclick = js"event => $(value).notify(!$(value).value)"), disabled)
 end
 
-function textinput(value::Observable{String}; placeholder = "", class = "input")
-    return DOM.input(; type = "text", value = value[], placeholder, class,
-                     oninput = js"event => $(value).notify(event.target.value)")
+function textinput(value::Observable{String}; placeholder = "", class = "input", disabled = false)
+    return disable(DOM.input(; type = "text", value = value[], placeholder, class,
+                             oninput = js"event => $(value).notify(event.target.value)"), disabled)
 end
 
 function progressbar(fraction::Observable{<:Real})

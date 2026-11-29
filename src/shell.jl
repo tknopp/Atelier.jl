@@ -63,10 +63,11 @@ function live_loop(f, session, ctx::ViewContext, dt)
 end
 
 """
-    AtelierApp(pages; title, subtitle = "", themes = [theme_neutral()], css = "",
-           status = "", version = "")
+    AtelierApp(pages; title, subtitle = "", themes = [theme_neutral()], dark_mode = true,
+               css = "", status = "", version = "")
 
 - `themes`: the first one is active at start; with more than one, the header shows a switcher
+- `dark_mode`: show a light/dark toggle; the dark variants are derived with `dark(theme)`
 - `css`: additional page CSS of the app, may use the theme variables (`var(--primary)` …)
 - `status`: text in the sidebar foot, e.g. the connected device
 """
@@ -75,13 +76,16 @@ struct AtelierApp
     title::String
     subtitle::String
     themes::Vector{AtelierTheme}
+    dark_mode::Bool
     css::String
     status::String
     version::String
 end
 
-AtelierApp(pages; title, subtitle = "", themes = [theme_neutral()], css = "", status = "", version = "") =
-    AtelierApp(collect(AtelierPage, pages), title, subtitle, collect(AtelierTheme, themes), css, status, version)
+AtelierApp(pages; title, subtitle = "", themes = [theme_neutral()], dark_mode = true, css = "",
+           status = "", version = "") =
+    AtelierApp(collect(AtelierPage, pages), title, subtitle, collect(AtelierTheme, themes), dark_mode,
+               css, status, version)
 
 page(app::AtelierApp, id) = app.pages[something(findfirst(p -> p.id == id, app.pages), 1)]
 
@@ -114,7 +118,9 @@ end
 function app_view(app::AtelierApp, start = first(app.pages).id)
     return App(title = app.title) do session
         theme_id = Observable(first(app.themes).id)
-        theme = map(id -> app.themes[findfirst(t -> t.id == id, app.themes)], theme_id)
+        darkmode = Observable(false)
+        variants = Dict((t.id, d) => d ? dark(t) : t for t in app.themes for d in (false, true))
+        theme = map((id, d) -> variants[(id, d)], theme_id, darkmode)
         ctx = ViewContext(Dict{Symbol, Any}(), Function[], Observable(page(app, start).id), theme)
         current = ctx.goto
         content = map(current, theme) do id, _
@@ -136,9 +142,13 @@ function app_view(app::AtelierApp, start = first(app.pages).id)
              js"vars => { const s = document.documentElement.style; for (const [k, v] of vars) s.setProperty(k, v); }")
 
         pg = map(id -> page(app, id), current)
-        switcher = length(app.themes) < 2 ? DOM.span() :
-            DOM.div(DOM.span("Theme"), segmented(theme_id, [t.id => t.label for t in app.themes]);
-                    class = "theme-switch")
+        toggle = !app.dark_mode ? DOM.span() :
+            DOM.button(map(d -> d ? icon(:sun) : icon(:moon), darkmode); class = "mode-toggle",
+                       title = "Light / dark", onclick = js"event => $(darkmode).notify(!$(darkmode).value)")
+        switcher = DOM.div(length(app.themes) < 2 ? DOM.span() :
+                               DOM.span(DOM.span("Theme"), segmented(theme_id, [t.id => t.label for t in app.themes]);
+                                        class = "theme-switch"),
+                           toggle; class = "row")
         header = DOM.div(
             DOM.div(DOM.div(map(p -> p.group, pg), DOM.span("/"), map(p -> p.title, pg); class = "crumbs"),
                     DOM.h1(map(p -> p.title, pg)),

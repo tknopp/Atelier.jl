@@ -18,14 +18,45 @@ using Atelier: Observable, TOKENS, logo_uri, font_face_css, DOM, Bonito
         @test startswith(logo_uri(t), "data:image/png;base64,")
     end
 
+    @testset "dark variants" begin
+        @test Atelier.mix("#000000", "#FFFFFF", 0.5) == "#808080"
+        @test Atelier.mix("#123456", "#ABCDEF", 0) == "#123456"
+        for t in (theme_neutral(), theme_uzl(), theme_tuhh())
+            d = dark(t)
+            @test keys(d.palette) == TOKENS
+            @test d.id == t.id * "-dark" && Atelier.isdark(d) && !Atelier.isdark(t)
+            @test d.palette.surface != t.palette.surface
+            @test d.palette.logo_bg == d.palette.surface                 # no logo: wordmark on dark
+            @test dark(with_logo(t, "x.png")).palette.logo_bg == t.palette.logo_bg
+        end
+        @test theme_neutral().palette.on_primary == "#FFFFFF"
+    end
+
+    @testset "contract" begin
+        x = Observable(3)
+        err = validation(v -> v > 0 || "must be positive", x)
+        err2 = validation(v -> iseven(v) ? nothing : "must be even", x)
+        ok = allvalid(err, err2)
+        @test err[] == "" && err2[] == "must be even" && !ok[]
+        x[] = 4
+        @test ok[]
+        x[] = -2
+        @test err[] == "must be positive" && !ok[]
+        el = DOM.p("x")
+        @test disable(el, false) === el
+        @test disable(el, true) !== el
+    end
+
     @testset "pages render" begin
         function all_widgets(session, ctx)
             P = palette(ctx)
             n = Observable(3); x = Observable(0.5); b = Observable(true); s = Observable("a")
             lo, hi = Observable(2), Observable(5); open = Observable(false); t = Toasts()
             toast!(t, "hello"; seconds = 0.1)
+            locked = Observable(true)
             return column(
-                row(slider(session, n, 1:1:8), range_slider(session, lo, hi, 0:1:10), wrap = true),
+                field("validated", textinput(s; disabled = locked); error = validation(v -> v == "a" || "not a", s)),
+                row(slider(session, n, 1:1:8; disabled = true), range_slider(session, lo, hi, 0:1:10), wrap = true),
                 grid(numberinput(session, x; min = 0, max = 1, step = 0.1, unit = "V"),
                      numberinput(session, n; min = 1, max = 8), checkbox(b, "on"),
                      radio(s, ["a" => "A", "b" => "B"]; inline = true),
@@ -38,7 +69,7 @@ using Atelier: Observable, TOKENS, logo_uri, font_face_css, DOM, Bonito
         end
         app = AtelierApp([AtelierPage("w", "Test", "Widgets", "All widgets.", :grid, all_widgets),
                           AtelierPage("e", "Test", "Error", "Fails.", :warn, (s, c) -> error("boom"))];
-                         title = "Test", themes = [theme_neutral(), theme_uzl(), theme_tuhh()])
+                         title = "Test", themes = [theme_neutral(), dark(theme_uzl()), theme_tuhh()])
         server = serve(app; port = Atelier.free_port())
         try
             for path in ("/", "/w", "/e")
