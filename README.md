@@ -51,7 +51,8 @@ native toolkit with hundreds of widgets.
 | Themes | `AtelierTheme`: semantic color tokens for CSS and Makie, fonts, logo; `theme_neutral()`, `theme_uzl()`, `theme_tuhh()`, `dark(theme)` |
 | Inputs | `slider`, `range_slider`, `numberinput`, `select`, `segmented`, `radio`, `checkbox`, `switch`, `textinput`, `button`; all with `disabled` |
 | Forms | `field(…; error)`, `validation`, `allvalid`, `disable` |
-| Containers | `panel`, `tabs`, `modal`, `hovertip`, `Toasts` + `toast!`, `field`, `kv`, `chip`, `progressbar` |
+| Containers | `panel`, `tabs`, `accordion`, `splitter`, `modal`, `hovertip`, `Toasts` + `toast!`, `field`, `kv`, `chip`, `progressbar` |
+| Data | `datatable` with `Column`s (sorting, search, selection, row context menu), `tree` with `TreeNode`s, `contextmenu` |
 | Layout | `row`, `column`, `grid`, `figbox` and CSS classes for workspaces, tables, tiles, viewports, toolbars |
 | Desktop | `openbutton`, `savebutton` (system dialogs in a window, upload/download in a browser), `pick_file(s)`, `pick_folder`, `pick_save_path`, `send_download`, `keymap`, `menu`, `copy_to_clipboard` |
 | Graphics without WebGL | `sparkline_uri`, `bmp_datauri`, `svg_datauri` |
@@ -83,6 +84,20 @@ column(field("Operator", textinput(name); error = err),
 A component is a function that returns DOM, takes its state as Observables and styles itself
 with the theme variables (`var(--primary)`, `var(--danger)`, …). `lamp` in
 `examples/gallery.jl` is a complete example in ten lines.
+
+## Data widgets
+
+```julia
+rows = Observable(measurements)                       # any objects, e.g. NamedTuples
+cols = [Column("ID", r -> r.id), Column("SNR", r -> r.snr; format = v -> "$v dB", align = :right)]
+sel  = Observable{Any}(nothing)
+datatable(rows, cols; selected = sel, menu_items = r -> ["Delete" => () -> delete!(r)])
+tree([TreeNode("p1", "Project 1"; children = [TreeNode("s1", "Sample 1")])], Observable("p1"))
+splitter(left, right; initial = 0.3)                  # drag the divider; figures follow
+```
+
+The table renders at most `limit` rows (default 500) and says how many match; sorting uses the
+values from `Column.get`, the search the formatted text.
 
 ## Desktop integration
 
@@ -117,8 +132,8 @@ hides it). Own CSS that sticks to the variables follows automatically.
    dark mode derived from the tokens, gallery as live documentation.
 2. **Desktop integration** (done): files through system dialogs or upload/download, keyboard
    shortcuts, menus, clipboard. Still open: a native menu bar of the window.
-3. **Widgets, wave 1.** Data table with sorting and filtering, tree, file input, accordion,
-   splitter, context menu.
+3. **Widgets, wave 1** (done): data table with sorting, search, selection and row menu; tree;
+   accordion; splitter; context menu. File input came with step 2.
 4. **Widgets, wave 2.** Date picker, color picker, command palette, log console.
 5. **Instrument profile.** Knob, gauge, status lamp, oscilloscope view, wizard, sortable lists.
 

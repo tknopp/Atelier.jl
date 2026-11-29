@@ -20,6 +20,7 @@ include("components.jl")
 include("widgets.jl")
 include("shell.jl")
 include("desktop.jl")
+include("collections.jl")
 
 export AtelierTheme, theme_neutral, theme_uzl, theme_tuhh, with_logo, dark, makie_theme, viewer_theme, css_vars
 export AtelierPage, ViewContext, AtelierApp, app_view, serve, run_window, palette, live_loop, live_flag
@@ -30,5 +31,6 @@ export disable, validation, allvalid
 export row, column, grid, checkbox, radio, numberinput, tabs, modal, hovertip, Toasts, toast!, toast_area
 export FileData, openbutton, savebutton, send_download, pick_file, pick_files, pick_folder, pick_save_path
 export keymap, shortcut_label, menu, copy_to_clipboard
+export Column, datatable, TreeNode, tree, accordion, splitter, contextmenu
 
 end # module

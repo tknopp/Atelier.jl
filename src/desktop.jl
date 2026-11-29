@@ -260,6 +260,21 @@ end
 
 # --- menus -------------------------------------------------------------------------------
 
+"""Buttons for menu items (see `menu`), shared by drop-down and context menus."""
+function menu_entries(items)
+    return map(items) do it
+        it === :sep && return DOM.div(; class = "at-menu-sep")
+        text, spec = it
+        target, combo = spec isa Tuple ? spec : (spec, nothing)
+        obs = target isa Observable ? target : (o = Observable(false); on(logerrors(_ -> target()), o); o)
+        DOM.button(DOM.span(text), combo === nothing ? DOM.span() : DOM.span(shortcut_label(combo); class = "at-kbd");
+                   class = "at-menu-item",
+                   onclick = js"""event => { event.stopPropagation(); $(obs).notify(true);
+                       const ctx = event.currentTarget.closest('.at-ctx'); if (ctx) ctx.classList.remove('open');
+                       document.activeElement && document.activeElement.blur(); }""")
+    end
+end
+
 """
     menu(label, items; ic = nothing)
 
@@ -268,15 +283,7 @@ shortcut (register it separately with `keymap`), or `:sep` for a separator; `tar
 `Observable` or a function.
 """
 function menu(label, items; ic = nothing)
-    entries = map(items) do it
-        it === :sep && return DOM.div(; class = "at-menu-sep")
-        text, spec = it
-        target, combo = spec isa Tuple ? spec : (spec, nothing)
-        obs = target isa Observable ? target : (o = Observable(false); on(logerrors(_ -> target()), o); o)
-        DOM.button(DOM.span(text), combo === nothing ? DOM.span() : DOM.span(shortcut_label(combo); class = "at-kbd");
-                   class = "at-menu-item",
-                   onclick = js"event => { $(obs).notify(true); document.activeElement && document.activeElement.blur(); }")
-    end
+    entries = menu_entries(items)
     return DOM.div(DOM.button(ic === nothing ? DOM.span() : icon(ic), DOM.span(label), DOM.span("▾"; class = "at-caret");
                               class = "at-menu-btn"),
                    DOM.div(entries...; class = "at-menu-list");

@@ -5,6 +5,7 @@
 
 using Atelier, WGLMakie
 using Atelier: DOM, Observable
+using Random: MersenneTwister
 
 """
     lamp(state::Observable{String}, label; disabled = false)
@@ -143,6 +144,75 @@ function desktop(session, ctx)
         toast_area(t); gap = 20)
 end
 
+const PROJECTS = ["Phantom study" => ["S-0101", "S-0102", "S-0103"],
+                  "In-vivo mouse" => ["M12", "M14"],
+                  "Tracer batch" => ["P-24", "P-25", "P-26"]]
+
+function measurements()
+    rng = MersenneTwister(7)
+    rows = NamedTuple[]
+    n = 0
+    for (project, samples) in PROJECTS, sample in samples, k in 1:rand(rng, 6:14)
+        n += 1
+        push!(rows, (id = "E$(lpad(n, 3, '0'))", project, sample,
+                     method = rand(rng, ["MPI", "MPS", "MRI"]), day = rand(rng, 1:28),
+                     duration = round(rand(rng) * 600 + 30; digits = 1), snr = round(18 + 22rand(rng); digits = 1),
+                     status = rand(rng, ["done", "done", "done", "failed", "review"])))
+    end
+    return rows
+end
+
+function data(session, ctx)
+    all_rows = get!(() -> Observable(measurements()), ctx.store, :gallery_rows)
+    node = Observable("all")
+    selected = Observable{Any}(nothing)
+    t = Toasts()
+    shown = map(all_rows, node) do rs, n
+        n == "all" ? rs : filter(r -> r.project == n || r.sample == n, rs)
+    end
+    status_text(s) = s == "done" ? "✓ done" : s == "failed" ? "✗ failed" : "● review"
+    columns = [Column("ID", r -> r.id; width = 70),
+               Column("Sample", r -> r.sample),
+               Column("Method", r -> r.method; width = 80),
+               Column("Day", r -> r.day; format = d -> "Nov $d", align = :right),
+               Column("Duration", r -> r.duration; format = d -> "$(round(Int, d)) s", align = :right),
+               Column("SNR", r -> r.snr; format = v -> "$v dB", align = :right),
+               Column("Status", r -> r.status; format = status_text)]
+    menu_items(r) = ["Copy ID" => () -> (copy_to_clipboard(session, ctx, r.id); toast!(t, "Copied $(r.id)")),
+                     "Mark as reviewed" => () -> (all_rows[] = [x === r ? merge(x, (status = "done",)) : x for x in all_rows[]];
+                                                  toast!(t, "$(r.id) marked as done"; kind = "ok")),
+                     :sep,
+                     "Delete" => () -> (all_rows[] = filter(x -> x !== r, all_rows[]);
+                                        toast!(t, "Deleted $(r.id)"; kind = "warn"))]
+    nodes = [TreeNode("all", "All measurements"; icon = :grid, badge = length(all_rows[]),
+                      children = [TreeNode(p, p; icon = :folder, badge = count(r -> r.project == p, all_rows[]),
+                                           children = [TreeNode(smp, smp; icon = :flask, badge = count(r -> r.sample == smp, all_rows[]))
+                                                       for smp in samples])
+                                  for (p, samples) in PROJECTS])]
+    details = map(selected) do r
+        r === nothing && return DOM.div("Select a measurement in the table."; class = "empty")
+        rng = MersenneTwister(hash(r.id))
+        fig = with_theme(makie_theme(ctx.theme[])) do
+            f = Figure(size = (420, 220))
+            ax = Axis(f[1, 1]; title = "Harmonic spectrum", xlabel = "k", ylabel = "dB")
+            k = 1:25
+            lines!(ax, k, -2.2 .* k .+ randn(rng, 25) .* (40 / r.snr)); f
+        end
+        accordion(["Summary" => kv([("Measurement", r.id), ("Sample", "$(r.sample) · $(r.project)"),
+                                    ("Method", r.method), ("SNR", "$(r.snr) dB"), ("Status", status_text(r.status))]),
+                   "Spectrum" => figbox(fig; height = "240px", minheight = "200px"),
+                   "Notes" => DOM.p("Right-click a row for more actions. Sorting, search and selection all live in Julia Observables.";
+                                    class = "muted small")];
+                  open = ["Summary", "Spectrum"])
+    end
+    left = panel("Store", tree(nodes, node))
+    table = panel("Measurements", body(datatable(shown, columns; selected, menu_items, height = "calc(100vh - 410px)")))
+    return column(
+        splitter(left, splitter(table, panel("Details", body(details)); initial = 0.62, min = 280);
+                 initial = 0.2, min = 180, height = "calc(100vh - 230px)"),
+        toast_area(t))
+end
+
 function plots(session, ctx)
     T = ctx.theme[]
     k = Observable(3)
@@ -170,6 +240,7 @@ end
 
 const GALLERY = AtelierApp([
         AtelierPage("inputs", "Widgets", "Inputs", "Numbers, choices, toggles and text, all bound to Observables.", :grid, inputs),
+        AtelierPage("data", "Widgets", "Data", "Tree, sortable and searchable table, context menu, accordion and splitters.", :folder, data),
         AtelierPage("forms", "Widgets", "Forms", "Validation, disabled state and an own component built on the same contract.", :check, forms),
         AtelierPage("desktop", "Widgets", "Desktop", "Files, clipboard, menus and keyboard shortcuts, in a window and in the browser.", :file, desktop),
         AtelierPage("containers", "Widgets", "Containers", "Tabs, dialogs, notifications and tooltips.", :steps, containers),

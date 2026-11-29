@@ -89,7 +89,15 @@ using Atelier: Observable, TOKENS, logo_uri, font_face_css, DOM, Bonito
                 keymap(session, "Mod+S" => open, "Escape" => () -> nothing),
                 menu("File", ["Open" => (open, "Mod+O"), :sep, "Quit" => () -> nothing]),
                 openbutton(session, ctx, "Open", f -> nothing; types = ["csv"], multiple = true),
-                savebutton(session, ctx, "Save", () -> ("a.txt", "hello")))
+                savebutton(session, ctx, "Save", () -> ("a.txt", "hello")),
+                splitter(tree([TreeNode("a", "A"; badge = 2, children = [TreeNode("b", "B"; icon = :file)])], s;
+                              collapsed = ["a"]),
+                         datatable(Observable([(x = i, y = string(i)) for i in 1:20]),
+                                   [Column("X", r -> r.x; align = :right), Column("Y", r -> r.y; sortable = false)];
+                                   menu_items = r -> ["Show" => () -> nothing], limit = 5);
+                         direction = :vertical, height = 400),
+                accordion(["One" => DOM.p("1"), "Two" => DOM.p("2")]; exclusive = true, open = ["One"]),
+                contextmenu(DOM.span("right-click"), ["A" => () -> nothing, :sep, "B" => () -> nothing]))
         end
         app = AtelierApp([AtelierPage("w", "Test", "Widgets", "All widgets.", :grid, all_widgets),
                           AtelierPage("e", "Test", "Error", "Fails.", :warn, (s, c) -> error("boom"))];
@@ -101,6 +109,7 @@ using Atelier: Observable, TOKENS, logo_uri, font_face_css, DOM, Bonito
                 for path in ("/", "/w", "/e")
                     r = HTTP.get(Bonito.online_url(server, path))
                     @test r.status == 200
+                    @test occursin("This view failed to load", String(r.body)) == (path == "/e")
                 end
             finally
                 close(server)
