@@ -2,6 +2,22 @@
 # a step-by-step wizard and a reorderable list. Displays are drawn as SVG from Observables, so
 # they cost no WebGL context and follow the theme variables.
 
+# SVG elements get inline styles, not classes: Bonito sets `className` when it inserts content
+# later (e.g. after navigating), and on SVG elements that property is read-only.
+const SVG_STYLE = Dict(
+    :at_knob_track => "fill: none; stroke: var(--divider); stroke-width: 7; stroke-linecap: round",
+    :at_knob_value => "fill: none; stroke: var(--primary); stroke-width: 7; stroke-linecap: round",
+    :at_knob_cap => "fill: var(--surface); stroke: var(--border); stroke-width: 1.5; filter: drop-shadow(0 1px 2px rgba(0,0,0,.15))",
+    :at_knob_tip => "stroke: var(--primary); stroke-width: 4; stroke-linecap: round",
+    :at_g_track => "fill: none; stroke: var(--divider); stroke-width: 8",
+    :at_g_warn => "fill: none; stroke: var(--warn); stroke-width: 8",
+    :at_g_alarm => "fill: none; stroke: var(--danger); stroke-width: 8",
+    :at_g_tick => "stroke: var(--text-3); stroke-width: 1.2",
+    :at_g_scale => "font-size: 8px; fill: var(--muted); text-anchor: middle; font-family: var(--font)",
+    :at_g_needle => "stroke: var(--heading); stroke-width: 2.5; stroke-linecap: round",
+    :at_g_hub => "fill: var(--heading)",
+)
+
 fmtnum(v, digits) = digits == 0 ? string(round(Int, v)) : string(round(v; digits))
 
 """Point on a circle around (cx, cy); angle in degrees, 0 = up, clockwise."""
@@ -50,10 +66,10 @@ function knob(value::Observable{T}; min = zero(T), max = one(T), step = T <: Int
         const k = event.shiftKey ? 1 : Math.max(1, Math.round((hi - lo) / st / 50));
         const v = Math.min(hi, Math.max(lo, Math.round((obs.value - Math.sign(event.deltaY) * k * st) / st) * st));
         if (v !== obs.value) obs.notify(v); }"""
-    svg = SVG.svg(SVG.path(; d = arc_d(c, c, r, A0, A1), class = "at-knob-track"),
-                  SVG.path(; d = sweep, class = "at-knob-value"),
-                  SVG.circle(; cx = c, cy = c, r = r - 8, class = "at-knob-cap"),
-                  SVG.path(; d = tip, class = "at-knob-tip");
+    svg = SVG.svg(SVG.path(; d = arc_d(c, c, r, A0, A1), style = SVG_STYLE[:at_knob_track]),
+                  SVG.path(; d = sweep, style = SVG_STYLE[:at_knob_value]),
+                  SVG.circle(; cx = c, cy = c, r = r - 8, style = SVG_STYLE[:at_knob_cap]),
+                  SVG.path(; d = tip, style = SVG_STYLE[:at_knob_tip]);
                   viewBox = "0 0 100 92", width = size, height = round(Int, 0.92size))
     el = DOM.div(svg,
                  DOM.div(map(v -> fmtnum(v, digits), value), DOM.span(unit; class = "at-unit"); class = "at-knob-val"),
@@ -76,25 +92,25 @@ function gauge(value::Observable{<:Real}; min = 0, max = 100, unit = "", label =
     A0, A1 = -120, 120
     c, r = 60, 46
     ang(v) = A0 + (A1 - A0) * frac(v, min, max)
-    zones = Any[SVG.path(; d = arc_d(c, c, r, A0, A1), class = "at-g-track")]
+    zones = Any[SVG.path(; d = arc_d(c, c, r, A0, A1), style = SVG_STYLE[:at_g_track])]
     lower = warn !== nothing && warn < 0
     w = warn === nothing ? nothing : abs(warn)
     a = alarm === nothing ? nothing : abs(alarm)
     if lower
-        a === nothing || push!(zones, SVG.path(; d = arc_d(c, c, r, A0, ang(a)), class = "at-g-alarm"))
-        w === nothing || push!(zones, SVG.path(; d = arc_d(c, c, r, a === nothing ? A0 : ang(a), ang(w)), class = "at-g-warn"))
+        a === nothing || push!(zones, SVG.path(; d = arc_d(c, c, r, A0, ang(a)), style = SVG_STYLE[:at_g_alarm]))
+        w === nothing || push!(zones, SVG.path(; d = arc_d(c, c, r, a === nothing ? A0 : ang(a), ang(w)), style = SVG_STYLE[:at_g_warn]))
     else
-        w === nothing || push!(zones, SVG.path(; d = arc_d(c, c, r, ang(w), a === nothing ? A1 : ang(a)), class = "at-g-warn"))
-        a === nothing || push!(zones, SVG.path(; d = arc_d(c, c, r, ang(a), A1), class = "at-g-alarm"))
+        w === nothing || push!(zones, SVG.path(; d = arc_d(c, c, r, ang(w), a === nothing ? A1 : ang(a)), style = SVG_STYLE[:at_g_warn]))
+        a === nothing || push!(zones, SVG.path(; d = arc_d(c, c, r, ang(a), A1), style = SVG_STYLE[:at_g_alarm]))
     end
     ticks = [begin
                  t = A0 + (A1 - A0) * i / 10
                  (x0, y0), (x1, y1) = polar(c, c, r - 9, t), polar(c, c, r - (iseven(i) ? 15 : 12), t)
-                 SVG.line(; x1 = x0, y1 = y0, x2 = x1, y2 = y1, class = "at-g-tick")
+                 SVG.line(; x1 = x0, y1 = y0, x2 = x1, y2 = y1, style = SVG_STYLE[:at_g_tick])
              end for i in 0:10]
     labels = [begin
                   x, y = polar(c, c, r - 23, A0 + (A1 - A0) * i / 2)
-                  SVG.text(fmtnum(min + (max - min) * i / 2, 0); x, y = y + 3, class = "at-g-scale")
+                  SVG.text(fmtnum(min + (max - min) * i / 2, 0); x, y = y + 3, style = SVG_STYLE[:at_g_scale])
               end for i in 0:2]
     needle = map(value) do v
         x, y = polar(c, c, r - 4, ang(v))
@@ -104,8 +120,8 @@ function gauge(value::Observable{<:Real}; min = 0, max = 100, unit = "", label =
         lo_hit(t) = t !== nothing && (lower ? v <= t : v >= t)
         lo_hit(a) ? "alarm" : lo_hit(w) ? "warn" : "ok"
     end
-    svg = SVG.svg(zones..., ticks..., labels..., SVG.path(; d = needle, class = "at-g-needle"),
-                  SVG.circle(; cx = c, cy = c, r = 4, class = "at-g-hub");
+    svg = SVG.svg(zones..., ticks..., labels..., SVG.path(; d = needle, style = SVG_STYLE[:at_g_needle]),
+                  SVG.circle(; cx = c, cy = c, r = 4, style = SVG_STYLE[:at_g_hub]);
                   viewBox = "0 0 120 98", width = size, height = round(Int, size * 98 / 120))
     return DOM.div(svg, DOM.div(map(v -> fmtnum(v, digits), value), DOM.span(unit; class = "at-unit");
                                 class = map(s -> "at-g-val $s", state)),

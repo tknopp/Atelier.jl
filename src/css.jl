@@ -415,22 +415,9 @@ table.data tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
 .at-knob { display: inline-flex; flex-direction: column; align-items: center; cursor: ns-resize;
   touch-action: none; user-select: none; }
 .at-knob svg { display: block; overflow: visible; }
-.at-knob-track { fill: none; stroke: var(--divider); stroke-width: 7; stroke-linecap: round; }
-.at-knob-value { fill: none; stroke: var(--primary); stroke-width: 7; stroke-linecap: round; }
-.at-knob-cap { fill: var(--surface); stroke: var(--border); stroke-width: 1.5;
-  filter: drop-shadow(0 1px 2px rgba(0,0,0,.15)); }
-.at-knob-tip { stroke: var(--primary); stroke-width: 4; stroke-linecap: round; }
-.at-knob:hover .at-knob-cap { stroke: var(--primary-light); }
 .at-knob-val { font-size: 18px; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums;
   margin-top: -6px; }
 .at-gauge { display: inline-flex; flex-direction: column; align-items: center; }
-.at-g-track { fill: none; stroke: var(--divider); stroke-width: 8; }
-.at-g-warn { fill: none; stroke: var(--warn); stroke-width: 8; }
-.at-g-alarm { fill: none; stroke: var(--danger); stroke-width: 8; }
-.at-g-tick { stroke: var(--text-3); stroke-width: 1.2; }
-.at-g-scale { font-size: 8px; fill: var(--muted); text-anchor: middle; font-family: var(--font); }
-.at-g-needle { stroke: var(--heading); stroke-width: 2.5; stroke-linecap: round; transition: d .3s; }
-.at-g-hub { fill: var(--heading); }
 .at-g-val { font-size: 24px; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums;
   margin-top: -18px; }
 .at-g-val.warn { color: var(--warn-dark); } .at-g-val.alarm { color: var(--danger); }
