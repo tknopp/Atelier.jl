@@ -1,5 +1,6 @@
 # Page lifetime test with a heavy page (widgets on stored observables, a Makie figure, an
-# oscilloscope with a live loop) and a light page, switched in one browser session:
+# oscilloscope with a live loop, a BonitoWidgets workspace with a figure and a stored
+# arrangement) and a light page, switched in one browser session:
 #
 # 1. With `keep_pages = 1` every switch drops the other page; over 40 rounds nothing may
 #    accumulate: listeners on stored observables, objects in the Bonito session, figures of
@@ -28,6 +29,13 @@ function heavy(session, ctx)
         f = Figure(); lines(f[1, 1], map(k -> sin.(k .* (0:0.05:2π)), k)); f
     end
     push!(FIGS, WeakRef(fig))
+    wsfig = with_theme(makie_theme(ctx.theme[])) do
+        f = Figure(); heatmap(f[1, 1], map(k -> [sin(k * x / 9) * cos(y / 7) for x in 1:40, y in 1:40], k)); f
+    end
+    push!(FIGS, WeakRef(wsfig))
+    arrangement = get!(() -> Observable(workspacelayout(hsplit(tabgroup("a"), tabgroup("b")))), ctx.store, :arrangement)
+    ws = Workspace([Panel("a", DOM.p("controls"); label = "A"),
+                    Panel("b", figbox(wsfig; height = "100%", minheight = "0"); label = "B")]; layout = arrangement)
     buf = Observable(zeros(1000))
     live_loop(() -> (TICKS[] += 1; buf[] = randn(1000)), session, ctx, 0.1)
     return column(row(slider(session, k, 1:1:8), knob(k; min = 1, max = 8, step = 1),
@@ -35,7 +43,8 @@ function heavy(session, ctx)
                   datatable(rows, [Column("X", r -> r.x), Column("Y", r -> r.y)]),
                   tree([TreeNode("a", "A"; children = [TreeNode("b", "B")])], node),
                   keymap(session, "Mod+K" => () -> nothing),
-                  figbox(fig; height = "300px"), scope(session, ctx, buf; fs = 1e5, height = "250px"))
+                  figbox(fig; height = "300px"), scope(session, ctx, buf; fs = 1e5, height = "250px"),
+                  DOM.div(ws; style = "height: 300px"))
 end
 
 pages = [AtelierPage("heavy", "T", "Heavy", "", :grid, heavy),
@@ -45,7 +54,7 @@ function snapshot()
     GC.gc(); GC.gc()
     s, st = SESSION[], STORE[]
     return (objects = length(s.session_objects),
-            listeners = sum(length(Observables.listeners(st[x])) for x in (:k, :rows, :node)),
+            listeners = sum(length(Observables.listeners(st[x])) for x in (:k, :rows, :node, :arrangement)),
             figures = count(w -> w.value !== nothing, FIGS),
             heap = Base.gc_live_bytes() / 2^20)
 end
@@ -72,7 +81,7 @@ println("dropping every page, after 10 rounds: ", a, "\nafter 40 rounds: ", b)
 @testset "no accumulation when pages are dropped" begin
     @test b.objects == a.objects
     @test b.listeners == a.listeners
-    @test b.figures <= 2                     # the shown page, plus one Bonito keeps for a render
+    @test b.figures <= 4                     # two of the shown page, two of the page Bonito keeps for a render
     @test b.heap - a.heap < 25               # MB over 30 further switches
 end
 

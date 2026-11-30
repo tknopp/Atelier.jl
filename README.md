@@ -194,7 +194,7 @@ show when content is inserted after the first page load. It takes about a minute
 `run.sh --full` visits every page in every theme, light and dark, in all four layouts. CI runs
 the full test and the leak test on every push. `node test/browser/navigate.mjs
 <url>` runs the same check against any Atelier app. `julia --project=examples
-test/browser/leak.jl` rebuilds a page 40 times and checks that listeners, session objects,
+test/browser/leak.jl` rebuilds a page with widgets, figures and a workspace 40 times and checks that listeners, session objects,
 figures and memory stay constant, and that a kept page is built once and idle while hidden.
 
 ## Licenses
