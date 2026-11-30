@@ -40,14 +40,14 @@ function forms(session, ctx)
                   hint = "Sample number from the lab journal"),
             field("Tracer volume", numberinput(session, dose; min = 0, max = 10, step = 0.5, unit = "µl", disabled = locked);
                   error = dose_err),
-            row(button("Start", start; class = "btn primary", ic = :play, disabled = blocked),
+            row(button("Start", start; class = "at-btn primary", ic = :play, disabled = blocked),
                 switch(locked, "Lock form"); gap = 24))),
         panel("Own component", body(column(
             beacon(state, map(s -> s == "ok" ? "Ready to start" : s == "warn" ? "Form incomplete" : "Locked", state)),
             beacon(Observable("err"), "Interlock open"),
             beacon(Observable("ok"), "Disabled beacon"; disabled = true),
             DOM.p("`beacon` is ten lines in examples/gallery.jl: an Observable for the state, theme " *
-                  "variables for the colors and `disable` for the contract."; class = "muted small"); gap = 14))),
+                  "variables for the colors and `disable` for the contract."; class = "at-muted at-small"); gap = 14))),
         toast_area(t); minwidth = 340)
 end
 
@@ -70,7 +70,7 @@ function inputs(session, ctx)
             column(checkbox(filt, "Low-pass filter"), checkbox(log, "Log to file"), switch(live, "Live preview"); gap = 6),
             field("Operator", textinput(name; placeholder = "Your name")),
             DOM.div(map((n, f) -> "Hello $(isempty(n) ? "…" : n), filter $(f ? "on" : "off")", name, filt);
-                    class = "callout info")));
+                    class = "at-callout info")));
         minwidth = 300)
 end
 
@@ -87,17 +87,17 @@ function containers(session, ctx)
             "Parameters" => kv([("Grid", "21³"), ("Averages", "10"), ("Duration", "8 min")]),
             "Log" => DOM.div(chip("done", "ok"), " ", chip("running", "info"), " ", chip("warning", "warn"), " ", chip("failed", "err"))]))),
         grid(
-            panel("Dialog", body(row(button("Start measurement …", open; class = "btn primary", ic = :play)))),
+            panel("Dialog", body(row(button("Start measurement …", open; class = "at-btn primary", ic = :play)))),
             panel("Notifications", body(row(button("Info", say("info", "Calibration loaded")),
                                             button("Success", say("ok", "Scan finished")),
                                             button("Warning", say("warn", "Coil temperature 38 °C")),
                                             button("Error", say("err", "Interlock open")); wrap = true))),
             panel("Tooltips", body(row(hovertip(button("Hover me", Observable(false)), "Tooltips work on any element"),
-                                       hovertip(DOM.span(icon(:warn); class = "ico"), "Below"; placement = "bottom"))));
+                                       hovertip(DOM.span(icon(:warn); class = "at-ico"), "Below"; placement = "bottom"))));
             minwidth = 300),
         modal(open, "Start measurement", DOM.p("The robot moves through 9261 positions. This takes about 8 minutes."),
-              DOM.div("Make sure the bore is empty."; class = "callout warn");
-              actions = DOM.div(button("Cancel", open), button("Start", confirm; class = "btn primary"); class = "row")),
+              DOM.div("Make sure the bore is empty."; class = "at-callout warn");
+              actions = DOM.div(button("Cancel", open), button("Start", confirm; class = "at-btn primary"); class = "at-row")),
         toast_area(t); gap = 24)
 end
 
@@ -119,11 +119,11 @@ function desktop(session, ctx)
     end, save)
     on(_ -> (copy_to_clipboard(session, ctx, notes[]); toast!(t, "Copied to clipboard")), copy)
     preview = map(file) do f
-        f === nothing && return DOM.div("No file loaded yet."; class = "empty")
+        f === nothing && return DOM.div("No file loaded yet."; class = "at-empty")
         text = String(f.bytes[1:min(end, 600)])
         DOM.div(kv([("Name", f.name), ("Size", "$(length(f.bytes)) bytes"),
                     ("Path", something(f.path, "– (browser upload)"))]),
-                DOM.pre(isvalid(text) ? text : "(binary)"; class = "at-pre"); class = "stack-sm")
+                DOM.pre(isvalid(text) ? text : "(binary)"; class = "at-pre"); class = "at-stack-sm")
     end
     mode = ctx.native ? "Native window: files go through the system dialogs." :
                         "Browser: files go through upload and download."
@@ -131,7 +131,7 @@ function desktop(session, ctx)
         keymap(session, "Mod+S" => save, "Mod+Shift+C" => copy, "?" => about),
         row(menu("File", ["Save CSV" => (save, "Mod+S"), "Copy notes" => (copy, "Mod+Shift+C"), :sep,
                           "About shortcuts" => (about, "?")]; ic = :file),
-            DOM.span(mode; class = "muted"); gap = 16),
+            DOM.span(mode; class = "at-muted"); gap = 16),
         grid(
             panel("Open", body(column(
                 openbutton(session, ctx, "Open text or CSV …", f -> (file[] = f); types = ["csv", "txt", "jl", "md"]),
@@ -140,7 +140,7 @@ function desktop(session, ctx)
                 savebutton(session, ctx, "Save CSV …", csv; on_saved = p -> toast!(t, "Saved $p"; kind = "ok")),
                 field("Notes", textinput(notes)),
                 row(button("Copy notes", copy; ic = :file), DOM.span(shortcut_label("Mod+Shift+C"); class = "at-kbd")),
-                DOM.p("Shortcuts: $(shortcut_label("Mod+S")) saves, $(shortcut_label("Mod+Shift+C")) copies, ? shows them."; class = "muted small");
+                DOM.p("Shortcuts: $(shortcut_label("Mod+S")) saves, $(shortcut_label("Mod+Shift+C")) copies, ? shows them."; class = "at-muted at-small");
                 gap = 14))); minwidth = 340),
         modal(about, "Keyboard shortcuts",
               kv([(shortcut_label("Mod+S"), "Save CSV"), (shortcut_label("Mod+Shift+C"), "Copy notes"), ("?", "This list")])),
@@ -193,7 +193,7 @@ function data(session, ctx)
                                                        for smp in samples])
                                   for (p, samples) in PROJECTS])]
     details = map(selected) do r
-        r === nothing && return DOM.div("Select a measurement in the table."; class = "empty")
+        r === nothing && return DOM.div("Select a measurement in the table."; class = "at-empty")
         rng = MersenneTwister(hash(r.id))
         fig = with_theme(makie_theme(ctx.theme[])) do
             f = Figure(size = (420, 220))
@@ -205,7 +205,7 @@ function data(session, ctx)
                                     ("Method", r.method), ("SNR", "$(r.snr) dB"), ("Status", status_text(r.status))]),
                    "Spectrum" => figbox(fig; height = "240px", minheight = "200px"),
                    "Notes" => DOM.p("Right-click a row for more actions. Sorting, search and selection all live in Julia Observables.";
-                                    class = "muted small")];
+                                    class = "at-muted at-small")];
                   open = ["Summary", "Spectrum"])
     end
     left = panel("Store", tree(nodes, node))
@@ -279,16 +279,16 @@ function procedures(session, ctx)
                                progress[] = i / 40; sleep(0.05)
                            end
                        end, start)
-                       column(button("Start scan", start; class = "btn primary", ic = :play), progressbar(progress),
-                              DOM.div(map(p -> p >= 1 ? "Scan complete" : "$(round(Int, 100p)) %", progress); class = "status-line"))
+                       column(button("Start scan", start; class = "at-btn primary", ic = :play), progressbar(progress),
+                              DOM.div(map(p -> p >= 1 ? "Scan complete" : "$(round(Int, 100p)) %", progress); class = "at-status-line"))
                    end; subtitle = "Robot scan", ready = map(>=(1), progress))]
     queue = Observable(["Background", "System matrix 21³", "Phantom: resolution", "Phantom: sensitivity", "Background"])
     return column(
         DOM.div(wizard(steps; on_finish = () -> toast!(t, "Calibration finished by $(operator[])"; kind = "ok"))),
         panel("Measurement queue", body(column(
-            DOM.p("Drag the handles to reorder; the order lives in an Observable."; class = "muted small"),
+            DOM.p("Drag the handles to reorder; the order lives in an Observable."; class = "at-muted at-small"),
             sortablelist(queue, x -> DOM.span(x)),
-            DOM.div(map(q -> "Next: " * first(q), queue); class = "callout info"); gap = 12)); class = "at-narrow"),
+            DOM.div(map(q -> "Next: " * first(q), queue); class = "at-callout info"); gap = 12)); class = "at-narrow"),
         toast_area(t); gap = 20)
 end
 
@@ -311,7 +311,7 @@ function plots(session, ctx)
     end
     return grid(
         panel("Makie on a light panel", body(field("k", slider(session, k, 1:1:8); value = k), figbox(fig; height = "320px"))),
-        panel("Viewer theme", DOM.div(figbox(img; height = "380px"); class = "viewport")),
+        panel("Viewer theme", DOM.div(figbox(img; height = "380px"); class = "at-viewport")),
         panel("Without WebGL", body(column(
             (DOM.img(; src = sparkline_uri(cumsum(randn(60)); color = c), style = "width: 100%; height: 40px")
              for c in T.series[1:4])...))); minwidth = 340)
@@ -335,7 +335,7 @@ function gallery_toolbar(session, ctx)
                button("Stop", stop; ic = :pause, disabled = map(!, running)),
                DOM.span(; style = "width: 1px; height: 22px; background: var(--border); margin: 0 6px"),
                button("Open …", open; ic = :upload),
-               DOM.span(; class = "grow"), lamp(map(r -> r ? "ok" : "off", running), "Simulation running"); gap = 6)
+               DOM.span(; class = "at-grow"), lamp(map(r -> r ? "ok" : "off", running), "Simulation running"); gap = 6)
 end
 
 const GALLERY = AtelierApp([

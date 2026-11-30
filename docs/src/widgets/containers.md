@@ -17,7 +17,7 @@ A dialog is shown while its Observable is true; notifications go through a `Toas
 open = Observable(false); t = Toasts()
 button("Start …", open)
 modal(open, "Start measurement", DOM.p("This takes 8 minutes.");
-      actions = button("Start", start; class = "btn primary"))
+      actions = button("Start", start; class = "at-btn primary"))
 on(_ -> toast!(t, "Measurement started"; kind = "ok"), start)
 toast_area(t)
 ```

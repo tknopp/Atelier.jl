@@ -141,11 +141,11 @@ DOM such as a button); wrap the content in `body` for the usual padding.
 """
 panel(title, body...; extra = nothing, class = "") =
     DOM.div(DOM.div(DOM.span(title), extra === nothing ? DOM.span() : DOM.span(extra; class = "extra");
-                    class = "panel-head"),
-            body...; class = "panel $class")
+                    class = "at-panel-head"),
+            body...; class = "at-panel $class")
 
 """Padded content area of a `panel`; `class = "tight"` or `"flush"` for less padding."""
-body(children...; class = "") = DOM.div(children...; class = "panel-body $class")
+body(children...; class = "") = DOM.div(children...; class = "at-panel-body $class")
 
 """
     field(label, children...; value, hint, error)
@@ -155,19 +155,19 @@ Labelled form row. `value` is shown right of the label, `hint` below the input. 
 hint and the input is marked invalid.
 """
 function field(label, children...; value = nothing, hint = nothing, error = nothing)
-    head = DOM.div(DOM.span(label), value === nothing ? DOM.span() : DOM.span(value; class = "field-value");
-                   class = "field-label")
-    hint_el = hint === nothing ? DOM.span() : DOM.div(hint; class = "field-hint")
-    error === nothing && return DOM.div(head, children..., hint_el; class = "field")
-    msg = map(e -> isempty(e) ? hint_el : DOM.div(e; class = "field-error"), error)
-    return DOM.div(head, children..., msg; class = map(e -> isempty(e) ? "field" : "field invalid", error))
+    head = DOM.div(DOM.span(label), value === nothing ? DOM.span() : DOM.span(value; class = "at-field-value");
+                   class = "at-field-label")
+    hint_el = hint === nothing ? DOM.span() : DOM.div(hint; class = "at-field-hint")
+    error === nothing && return DOM.div(head, children..., hint_el; class = "at-field")
+    msg = map(e -> isempty(e) ? hint_el : DOM.div(e; class = "at-field-error"), error)
+    return DOM.div(head, children..., msg; class = map(e -> isempty(e) ? "at-field" : "at-field invalid", error))
 end
 
 """Key–value list from pairs or tuples, e.g. `kv([("Grid", "21³"), ("Averages", 10)])`."""
-kv(pairs) = DOM.dl((x for (k, v) in pairs for x in (DOM.dt(k), DOM.dd(v)))...; class = "kv")
+kv(pairs) = DOM.dl((x for (k, v) in pairs for x in (DOM.dt(k), DOM.dd(v)))...; class = "at-kv")
 
 """Small status label; `kind` is `"ok"`, `"warn"`, `"err"`, `"info"` or `"neutral"`."""
-chip(text, kind = "neutral") = DOM.span(text; class = "chip $kind")
+chip(text, kind = "neutral") = DOM.span(text; class = "at-chip $kind")
 
 # --- rendering with the right session ----------------------------------------------------
 #
@@ -215,12 +215,12 @@ end
 allvalid(errors::Observable{String}...) = map((es...) -> all(isempty, es), errors...)
 
 """
-    button(label, clicked::Observable; class = "btn", ic = nothing, title = "", disabled = false)
+    button(label, clicked::Observable; class = "at-btn", ic = nothing, title = "", disabled = false)
 
-Button that notifies `clicked` on every click. `class` adds a variant (`"btn primary"`,
-`"btn action"`, `"btn danger"`, `"btn ghost"`, `"btn small"`, `"btn block"`), `ic` an icon.
+Button that notifies `clicked` on every click. `class` adds a variant (`"at-btn primary"`,
+`"at-btn action"`, `"at-btn danger"`, `"at-btn ghost"`, `"at-btn at-small"`, `"at-btn block"`), `ic` an icon.
 """
-function button(label, clicked::Observable; class = "btn", ic = nothing, title = "", disabled = false)
+function button(label, clicked::Observable; class = "at-btn", ic = nothing, title = "", disabled = false)
     return disable(DOM.button(ic === nothing ? DOM.span() : icon(ic), label; class, title,
                               onclick = js"event => $(clicked).notify(true)"), disabled)
 end
@@ -259,11 +259,11 @@ function range_slider(session, lo::Observable{Int}, hi::Observable{Int}, range; 
     return OnRender() do s
         onjs(s, lo, js"v => { const e = $(in_lo); if (e && +e.value !== v) e.value = v; }")
         onjs(s, hi, js"v => { const e = $(in_hi); if (e && +e.value !== v) e.value = v; }")
-        disable(DOM.div(DOM.div(; class = "track"), fill, in_lo, in_hi; class = "range2"), disabled)
+        disable(DOM.div(DOM.div(; class = "track"), fill, in_lo, in_hi; class = "at-range2"), disabled)
     end
 end
 
-function select(value::Observable{String}, options; class = "input", disabled = false)
+function select(value::Observable{String}, options; class = "at-input", disabled = false)
     opts = [DOM.option(label; value = v, selected = v == value[]) for (v, label) in options]
     return disable(DOM.select(opts...; class,
                               onchange = js"event => $(value).notify(event.target.value)"), disabled)
@@ -274,7 +274,7 @@ end
 
 Drop-down bound both ways: changes of `value` from Julia also select the option in the page.
 """
-function select(session, value::Observable{String}, options; class = "input", disabled = false)
+function select(session, value::Observable{String}, options; class = "at-input", disabled = false)
     opts = [DOM.option(label; value = v, selected = v == value[]) for (v, label) in options]
     return OnRender() do s
         el = DOM.select(opts...; class, onchange = js"event => $(value).notify(event.target.value)")
@@ -291,18 +291,18 @@ Mutually exclusive buttons; `options` is a list of `value => label`.
 function segmented(value::Observable{String}, options; block = false, disabled = false)
     btns = [DOM.button(label; class = map(x -> x == v ? "active" : "", value),
                        onclick = js"event => $(value).notify($(v))") for (v, label) in options]
-    return disable(DOM.div(btns...; class = block ? "seg block" : "seg"), disabled)
+    return disable(DOM.div(btns...; class = block ? "at-seg block" : "at-seg"), disabled)
 end
 
 """On/off toggle bound to `value`."""
 function switch(value::Observable{Bool}, label; disabled = false)
     return disable(DOM.div(DOM.span(label), DOM.span(; class = "knob");
-                           class = map(v -> v ? "switch on" : "switch", value),
+                           class = map(v -> v ? "at-switch on" : "at-switch", value),
                            onclick = js"event => $(value).notify(!$(value).value)"), disabled)
 end
 
 """Single-line text field; `value` follows every keystroke."""
-function textinput(value::Observable{String}; placeholder = "", class = "input", disabled = false)
+function textinput(value::Observable{String}; placeholder = "", class = "at-input", disabled = false)
     return disable(DOM.input(; type = "text", value = value[], placeholder, class,
                              oninput = js"event => $(value).notify(event.target.value)"), disabled)
 end
@@ -310,7 +310,7 @@ end
 """Horizontal progress bar for a fraction between 0 and 1."""
 function progressbar(fraction::Observable{<:Real})
     return DOM.div(DOM.div(; style = map(p -> "width: $(round(100p; digits = 1))%", fraction));
-                   class = "progress")
+                   class = "at-progress")
 end
 
 """

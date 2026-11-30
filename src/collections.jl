@@ -84,7 +84,7 @@ function datatable(rows::Observable{<:AbstractVector}, columns::Vector{Column};
         rs = rows[]
         body = isempty(idx) ? [DOM.tr(DOM.td(empty; colspan = length(columns), class = "at-empty-row"))] :
                               [tablerow(rs, i, sel) for i in first(idx, limit)]
-        DOM.table(DOM.thead(header(j, d)), DOM.tbody(body...); class = "data at-table")
+        DOM.table(DOM.thead(header(j, d)), DOM.tbody(body...); class = "at-data at-table")
     end
     footer = map((idx, rs) -> length(idx) == length(rs) ? "$(length(rs)) rows" :
                               "$(length(idx)) of $(length(rs)) rows" * (length(idx) > limit ? ", first $limit shown" : ""),

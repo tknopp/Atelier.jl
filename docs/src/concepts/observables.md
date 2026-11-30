@@ -26,7 +26,7 @@ name  = Observable("")
 err   = validation(v -> length(v) >= 2 || "Enter at least two characters", name)
 start = Observable(false)
 column(field("Operator", textinput(name); error = err),
-       button("Start", start; class = "btn primary", disabled = map(!, allvalid(err))))
+       button("Start", start; class = "at-btn primary", disabled = map(!, allvalid(err))))
 ```
 
 ![Validation and disabled state](../assets/screens/gallery-forms.jpg)

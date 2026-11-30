@@ -14,7 +14,7 @@ column(
     field("Acquisition", segmented(mode, ["single" => "Single", "cont" => "Continuous"])),
     radio(window, ["rect" => "Rectangular", "hann" => "Hann"]),
     checkbox(filt, "Low-pass filter"),
-    button("Start", Observable(false); class = "btn primary", ic = :play))
+    button("Start", Observable(false); class = "at-btn primary", ic = :play))
 ```
 
 All of them take `disabled`; see [the widget contract](../concepts/observables.md).

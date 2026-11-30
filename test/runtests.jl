@@ -105,8 +105,8 @@ using Atelier: Observable, TOKENS, logo_uri, font_face_css, DOM, Bonito
         switching = AtelierApp(pages; title = "T", layout_switch = true)
         server = serve(switching; port = Atelier.free_port())
         try
-            @test occursin("layout-menubar", String(HTTP.get(Bonito.online_url(server, "/?layout=menubar")).body))
-            @test occursin("layout-sidebar", String(HTTP.get(Bonito.online_url(server, "/?layout=nonsense")).body))
+            @test occursin("at-layout-menubar", String(HTTP.get(Bonito.online_url(server, "/?layout=menubar")).body))
+            @test occursin("at-layout-sidebar", String(HTTP.get(Bonito.online_url(server, "/?layout=nonsense")).body))
         finally
             close(server)
         end

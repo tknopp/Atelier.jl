@@ -184,28 +184,28 @@ page(app::AtelierApp, id) = app.pages[something(findfirst(p -> p.id == id, app.p
 
 function nav_item(p::AtelierPage, current::Observable{String})
     return DOM.div(icon(p.icon), DOM.span(p.title);
-        class = map(c -> c == p.id ? "nav-item active" : "nav-item", current),
+        class = map(c -> c == p.id ? "at-nav-item active" : "at-nav-item", current),
         onclick = js"event => $(current).notify($(p.id))")
 end
 
 logo_view(app::AtelierApp, theme) = map(theme) do t
     uri = logo_uri(t)
-    uri === nothing ? DOM.div(icon(:wave), DOM.span(app.title); class = "wordmark") :
-                      DOM.img(; src = uri, alt = t.label, class = "logo")
+    uri === nothing ? DOM.div(icon(:wave), DOM.span(app.title); class = "at-wordmark") :
+                      DOM.img(; src = uri, alt = t.label, class = "at-logo")
 end
 
 function sidebar(app::AtelierApp, current, theme)
     groups = unique(p.group for p in app.pages)
-    nav = [DOM.div(DOM.div(g; class = "nav-section"),
+    nav = [DOM.div(DOM.div(g; class = "at-nav-section"),
                    (nav_item(p, current) for p in app.pages if p.group == g)...) for g in groups]
     return DOM.div(
-        DOM.div(logo_view(app, theme); class = "logo-box"),
-        DOM.div(DOM.div(app.title; class = "brand-title"),
-                DOM.div(app.subtitle; class = "brand-sub"); class = "brand"),
+        DOM.div(logo_view(app, theme); class = "at-logo-box"),
+        DOM.div(DOM.div(app.title; class = "at-brand-title"),
+                DOM.div(app.subtitle; class = "at-brand-sub"); class = "at-brand"),
         nav...,
         DOM.div(; class = "spacer"),
-        isempty(app.status) ? DOM.span() : DOM.div(DOM.span(; class = "dot"), app.status; class = "device");
-        class = "sidebar")
+        isempty(app.status) ? DOM.span() : DOM.div(DOM.span(; class = "at-status-dot"), app.status; class = "at-device");
+        class = "at-sidebar")
 end
 
 """The `Bonito.App` of a `AtelierApp`, starting on page `start`."""
@@ -235,30 +235,30 @@ function app_view(app::AtelierApp, start = first(app.pages).id; native = false)
 
         pg = map(id -> page(app, id), current)
         toggle = !app.dark_mode ? DOM.span() :
-            DOM.button(map(d -> d ? icon(:sun) : icon(:moon), darkmode); class = "mode-toggle",
+            DOM.button(map(d -> d ? icon(:sun) : icon(:moon), darkmode); class = "at-mode-toggle",
                        title = "Light / dark", onclick = js"event => $(darkmode).notify(!$(darkmode).value)")
         # The bar layouts have little room, and with the layout switch the header gets crowded:
         # theme and layout become drop-downs then.
         compact = layout in (:topnav, :menubar) || app.layout_switch
         themes_el = length(app.themes) < 2 ? DOM.span() :
-            compact ? select(session, theme_id, [t.id => t.label for t in app.themes]; class = "input compact-select themes") :
+            compact ? select(session, theme_id, [t.id => t.label for t in app.themes]; class = "at-input compact-select themes") :
                       DOM.span(DOM.span("Theme"), segmented(theme_id, [t.id => t.label for t in app.themes]);
-                               class = "theme-switch themes")
-        switcher = DOM.div(themes_el, layout_buttons(app, layout, compact), toggle; class = "row switcher")
+                               class = "at-theme-switch themes")
+        switcher = DOM.div(themes_el, layout_buttons(app, layout, compact), toggle; class = "at-row at-switcher")
         parts = (
             content,
             switcher,
             extra = app.header === nothing ? DOM.span() : app.header(session, ctx),
             menus = app.menus === nothing ? Any[] : collect(Any, app.menus(session, ctx)),
             toolbar = app.toolbar === nothing ? nothing : app.toolbar(session, ctx),     # may return nothing
-            titles = DOM.div(DOM.div(map(p -> p.group, pg), DOM.span("/"), map(p -> p.title, pg); class = "crumbs"),
+            titles = DOM.div(DOM.div(map(p -> p.group, pg), DOM.span("/"), map(p -> p.title, pg); class = "at-crumbs"),
                              DOM.h1(map(p -> p.title, pg)),
-                             DOM.p(map(p -> p.lede, pg); class = "lede"); class = "titles"),
+                             DOM.p(map(p -> p.lede, pg); class = "at-lede"); class = "titles"),
             # In the sidebar layout the status sits in the sidebar foot; the other layouts show it here.
             statusbar = DOM.div(layout == :sidebar || isempty(app.status) ? DOM.span("Backend: Julia $(Base.VERSION)") :
-                                    DOM.span(DOM.span(; class = "dot"), app.status),
+                                    DOM.span(DOM.span(; class = "at-status-dot"), app.status),
                                 DOM.span(map(p -> p.title, pg)),
-                                DOM.span(app.version; class = "right"); class = "statusbar"),
+                                DOM.span(app.version; class = "right"); class = "at-statusbar"),
             current, theme, pg)
         css = join((font_face_css(t) for t in app.themes), "\n") * "\n" *
               css_root(first(app.themes)) * "\n" * KIT_CSS * "\n" * app.css
@@ -278,16 +278,18 @@ function pages_view(app::AtelierApp, session, shell::ViewContext)
     built_with = Dict{String, AtelierTheme}()
     recent = String[]                                  # shown longest ago first
 
-    function drop!(id)
+    # `clear = false` when new content replaces the slot right away: two replacements of a slot
+    # in quick succession can leave it empty in the browser.
+    function drop!(id; clear = true)
         pctx = pop!(mounted, id)
         foreach(f -> f(), pctx.cleanup)
         empty!(pctx.cleanup)
         filter!(!=(id), recent)
-        slots[id][] = DOM.span()
+        clear && (slots[id][] = DOM.span())
     end
     function show!(id)
         t = theme[]
-        haskey(mounted, id) && built_with[id] !== t && drop!(id)
+        haskey(mounted, id) && built_with[id] !== t && drop!(id; clear = false)
         if !haskey(mounted, id)
             pctx = ViewContext(shell.store, Function[], current, theme, shell.native, shell.layout, Observable(true))
             mounted[id] = pctx
@@ -296,7 +298,7 @@ function pages_view(app::AtelierApp, session, shell::ViewContext)
                 build_tracked(page(app, id), session, pctx)
             catch e
                 @error "building page $id failed" exception = (e, catch_backtrace())
-                DOM.div(DOM.div("This view failed to load: $(sprint(showerror, e))"; class = "callout warn"))
+                DOM.div(DOM.div("This view failed to load: $(sprint(showerror, e))"; class = "at-callout warn"))
             end
         end
         for (k, c) in mounted
@@ -316,9 +318,9 @@ function pages_view(app::AtelierApp, session, shell::ViewContext)
 
     pages = (DOM.div(slots[p.id]; class = map(c -> c == p.id ? "at-page" : "at-page at-page-hidden", current))
              for p in app.pages)
-    el = DOM.div(pages...; class = "content")
+    el = DOM.div(pages...; class = "at-content")
     # A newly shown page starts at the top; the scroll container is shared by all pages.
-    onjs(session, current, js"_ => { const m = $(el).closest('.main'); if (m) m.scrollTop = 0; }")
+    onjs(session, current, js"_ => { const m = $(el).closest('.at-main'); if (m) m.scrollTop = 0; }")
     return el
 end
 
@@ -339,33 +341,33 @@ function layout_buttons(app::AtelierApp, layout, compact = false)
     go = js"l => { const u = new URL(location.href); u.searchParams.set('layout', l); location.href = u.href; }"
     if compact
         opts = (DOM.option("Layout: $l"; value = string(l), selected = l == layout) for l in LAYOUTS)
-        return DOM.select(opts...; class = "input compact-select layouts", onchange = js"event => ($(go))(event.target.value)")
+        return DOM.select(opts...; class = "at-input compact-select layouts", onchange = js"event => ($(go))(event.target.value)")
     end
     btns = (DOM.button(string(l); class = l == layout ? "active" : "", onclick = js"event => ($(go))($(string(l)))")
             for l in LAYOUTS)
-    return DOM.span(DOM.span("Layout"), DOM.div(btns...; class = "seg"); class = "theme-switch layouts")
+    return DOM.span(DOM.span("Layout"), DOM.div(btns...; class = "at-seg"); class = "at-theme-switch layouts")
 end
 
 menus_row(parts) = isempty(parts.menus) ? DOM.span() : DOM.div(parts.menus...; class = "at-menus")
 toolbar_row(parts) = parts.toolbar === nothing ? DOM.span() : DOM.div(parts.toolbar; class = "at-apptoolbar")
 
 function frame(::Val{:sidebar}, app, parts)
-    header = DOM.div(parts.titles, menus_row(parts), parts.extra, parts.switcher; class = "header")
+    header = DOM.div(parts.titles, menus_row(parts), parts.extra, parts.switcher; class = "at-header")
     return DOM.div(sidebar(app, parts.current, parts.theme),
-                   DOM.div(header, toolbar_row(parts), parts.content; class = "main"),
-                   parts.statusbar; class = "app layout-sidebar")
+                   DOM.div(header, toolbar_row(parts), parts.content; class = "at-main"),
+                   parts.statusbar; class = "at-app at-layout-sidebar")
 end
 
 function frame(::Val{:topnav}, app, parts)
     links = (DOM.div(DOM.span(p.title);
-                     class = map(c -> c == p.id ? "tn-item active" : "tn-item", parts.current),
+                     class = map(c -> c == p.id ? "at-tn-item active" : "at-tn-item", parts.current),
                      onclick = js"event => $(parts.current).notify($(p.id))") for p in app.pages)
-    bar = DOM.div(DOM.div(logo_view(app, parts.theme); class = "tn-logo"), DOM.nav(links...; class = "tn-links"),
-                  DOM.span(; class = "grow"), parts.switcher; class = "topnav")
+    bar = DOM.div(DOM.div(logo_view(app, parts.theme); class = "at-tn-logo"), DOM.nav(links...; class = "at-tn-links"),
+                  DOM.span(; class = "at-grow"), parts.switcher; class = "at-topnav")
     # Menus and header content go into the title row: the bar is reserved for the page links.
-    head = DOM.div(parts.titles, menus_row(parts), parts.extra; class = "header compact")
-    return DOM.div(bar, DOM.div(head, toolbar_row(parts), parts.content; class = "main"), parts.statusbar;
-                   class = "app layout-topnav")
+    head = DOM.div(parts.titles, menus_row(parts), parts.extra; class = "at-header compact")
+    return DOM.div(bar, DOM.div(head, toolbar_row(parts), parts.content; class = "at-main"), parts.statusbar;
+                   class = "at-app at-layout-topnav")
 end
 
 function frame(::Val{:menubar}, app, parts)
@@ -376,23 +378,23 @@ function frame(::Val{:menubar}, app, parts)
         insert!(menus, length(menus) >= 2 ? length(menus) : length(menus) + 1, view_menu)
     end
     bar = DOM.div(DOM.span(app.title; class = "mb-title"), menus...,
-                  DOM.span(; class = "grow"), parts.extra, parts.switcher; class = "menubar")
+                  DOM.span(; class = "at-grow"), parts.extra, parts.switcher; class = "at-menubar")
     tabsrow = length(app.pages) < 2 ? DOM.span() :
-        DOM.div((DOM.button(icon(p.icon), p.title; class = map(c -> c == p.id ? "mb-tab active" : "mb-tab", parts.current),
+        DOM.div((DOM.button(icon(p.icon), p.title; class = map(c -> c == p.id ? "at-mb-tab active" : "at-mb-tab", parts.current),
                             onclick = js"event => $(parts.current).notify($(p.id))") for p in app.pages)...;
-                class = "mb-tabs")
-    return DOM.div(bar, toolbar_row(parts), tabsrow, DOM.div(parts.content; class = "main"), parts.statusbar;
-                   class = "app layout-menubar")
+                class = "at-mb-tabs")
+    return DOM.div(bar, toolbar_row(parts), tabsrow, DOM.div(parts.content; class = "at-main"), parts.statusbar;
+                   class = "at-app at-layout-menubar")
 end
 
 function frame(::Val{:single}, app, parts)
-    head = DOM.div(DOM.div(DOM.div(logo_view(app, parts.theme); class = "tn-logo"),
+    head = DOM.div(DOM.div(DOM.div(logo_view(app, parts.theme); class = "at-tn-logo"),
                            DOM.div(DOM.h1(app.title), DOM.p(isempty(app.subtitle) ? first(app.pages).lede : app.subtitle;
-                                                          class = "lede"); class = "titles");
-                           class = "row", style = "gap: 20px; flex: 1; min-width: 0"),
-                   menus_row(parts), parts.extra, parts.switcher; class = "header compact")
-    return DOM.div(head, toolbar_row(parts), DOM.div(parts.content; class = "main"), parts.statusbar;
-                   class = "app layout-single")
+                                                          class = "at-lede"); class = "titles");
+                           class = "at-row", style = "gap: 20px; flex: 1; min-width: 0"),
+                   menus_row(parts), parts.extra, parts.switcher; class = "at-header compact")
+    return DOM.div(head, toolbar_row(parts), DOM.div(parts.content; class = "at-main"), parts.statusbar;
+                   class = "at-app at-layout-single")
 end
 
 """

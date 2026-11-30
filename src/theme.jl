@@ -164,7 +164,7 @@ function makie_theme(t::AtelierTheme)
     )
 end
 
-"""Dark Makie theme for image viewports (`.viewport`)."""
+"""Dark Makie theme for image viewports (`.at-viewport`)."""
 function viewer_theme(t::AtelierTheme)
     P = t.palette
     fg, dim, line = P.viewer_fg, P.viewer_dim, P.viewer_line

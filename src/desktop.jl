@@ -121,7 +121,7 @@ window this is the system dialog (and `FileData.path` is set), in a browser the 
 picker. Further keywords (`class`, `ic`, `disabled`) as for `button`.
 """
 function openbutton(session, ctx::ViewContext, label, on_file; types = nothing, multiple = false,
-                    class = "btn", ic = :upload, disabled = false)
+                    class = "at-btn", ic = :upload, disabled = false)
     if ctx.native
         clicked = Observable(false)
         on(detached() do _
@@ -170,7 +170,7 @@ string: through the system's save dialog in a native window, as a download in a 
 `on_saved(path)` is called after writing in a native window.
 """
 function savebutton(session, ctx::ViewContext, label, content; on_saved = p -> nothing,
-                    class = "btn", ic = :file, disabled = false)
+                    class = "at-btn", ic = :file, disabled = false)
     clicked = Observable(false)
     on(detached() do _
         name, data = content()

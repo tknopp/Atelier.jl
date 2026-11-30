@@ -15,9 +15,9 @@ page.on('console', m => { if (m.type() === 'error' && !/404 \(Not Found\)/.test(
 page.on('pageerror', e => errors.push('pageerror: ' + e.message.slice(0, 200)));
 
 await page.goto(url);
-await page.waitForSelector('.nav-item, .tn-item, .mb-tab, .layout-single');
+await page.waitForSelector('.at-nav-item, .at-tn-item, .at-mb-tab, .at-layout-single');
 await page.waitForTimeout(settle);
-const NAV = '.nav-item, .tn-item, .mb-tab';
+const NAV = '.at-nav-item, .at-tn-item, .at-mb-tab';
 const pages = (await page.locator(NAV).allInnerTexts()).map(s => s.trim());
 if (pages.length === 0) pages.push(null);       // single-page layout
 // Themes are segmented buttons (.themes button) or, in the bar layouts, a drop-down (select.themes).
@@ -28,7 +28,7 @@ if (await themeButtons.count()) themes = (await themeButtons.allInnerTexts()).ma
 else if (await themeSelect.count()) themes = await themeSelect.locator('option').evaluateAll(os => os.map(o => o.value));
 const pickTheme = async t => (await themeButtons.count()) ? themeButtons.filter({ hasText: t }).first().click()
                                                          : themeSelect.selectOption(t);
-const hasToggle = (await page.locator('.mode-toggle').count()) > 0;
+const hasToggle = (await page.locator('.at-mode-toggle').count()) > 0;
 
 let failures = 0;
 for (const theme of themes) {
@@ -44,7 +44,7 @@ for (const theme of themes) {
       console.log(`${ok ? 'ok  ' : 'FAIL'} ${(theme ?? '-').padEnd(8)} ${mode.padEnd(5)} ${name ?? '(single page)'}` +
                   (ok ? '' : `\n     ${broken ? 'view failed to load; ' : ''}${errors.join('\n     ')}`));
     }
-    if (hasToggle) { await page.locator('.mode-toggle').click(); await page.waitForTimeout(500); }
+    if (hasToggle) { await page.locator('.at-mode-toggle').click(); await page.waitForTimeout(500); }
   }
 }
 await browser.close();

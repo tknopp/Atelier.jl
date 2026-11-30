@@ -41,7 +41,10 @@ a diverging colormap for signed data.
 ## Own CSS and own themes
 
 CSS that uses the variables (`var(--primary)`, `var(--surface)`, `var(--danger)` …) follows theme
-and dark mode automatically. An own theme is
+and dark mode automatically. Atelier's own classes all start with `at-` (`at-panel`, `at-btn`,
+`at-callout` …), so an app's CSS and other Bonito components can use any other names. Variants
+and states (`primary`, `active`, `warn` …) only take effect together with an `at-` class. An own
+theme is
 
 ```julia
 AtelierTheme("lab", "Lab"; palette = (primary = "#…", …), series = […], signal_colormap = […],

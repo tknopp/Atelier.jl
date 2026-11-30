@@ -288,15 +288,15 @@ function scope(session, ctx::ViewContext, data::Observable{<:AbstractVector{<:Re
         DOM.span(; class = "sep"),
         DOM.span("Time/div"; class = "at-scope-lbl"), select(session, tdiv, [string(t) => si(t) * "s" for t in tdivs]; class = "at-scope-sel"),
         DOM.span("V/div"; class = "at-scope-lbl"), select(session, vdiv, [string(v) => si(v) * "V" for v in vdivs]; class = "at-scope-sel"),
-        DOM.span(; class = "grow"),
+        DOM.span(; class = "at-grow"),
         DOM.span("Level"; class = "at-scope-lbl"), DOM.div(slider(session, level, -100:1:100); style = "width: 120px");
-        class = "toolbar")
-    bar = DOM.div(DOM.span(DOM.span(; class = map(r -> r ? "dot pulse" : "dot off", running)), map(r -> r ? "Running" : "Stopped", running)),
+        class = "at-toolbar")
+    bar = DOM.div(DOM.span(DOM.span(; class = map(r -> r ? "at-status-dot pulse" : "at-status-dot off", running)), map(r -> r ? "Running" : "Stopped", running)),
                   DOM.span("Vpp ", DOM.b(map(m -> "$(si(m.vpp))V", meas))),
                   DOM.span("RMS ", DOM.b(map(m -> "$(si(m.rms))V", meas))),
                   DOM.span("Freq ", DOM.b(map(m -> isnan(m.f) ? "–" : m.f >= 1000 ? "$(fmtnum(m.f / 1000, 2)) kHz" : "$(fmtnum(m.f, 1)) Hz", meas)));
-                  class = "vp-bar")
-    return DOM.div(tb, figbox(fig; height, minheight = "240px"), bar; class = "viewport at-scope")
+                  class = "at-vp-bar")
+    return DOM.div(tb, figbox(fig; height, minheight = "240px"), bar; class = "at-viewport at-scope")
 end
 
 # --- wizard ------------------------------------------------------------------------------
@@ -353,14 +353,14 @@ function wizard(steps::Vector{WizardStep}; step::Observable{Int} = Observable(1)
     content = map(k -> (c = steps[k].content; c isa Function ? c() : c), step)
     footer = DOM.div(
         button("Back", back; ic = :back, disabled = map(==(1), step)),
-        DOM.span(map(k -> "Step $k of $n", step); class = "muted grow", style = "text-align: center"),
+        DOM.span(map(k -> "Step $k of $n", step); class = "at-muted at-grow", style = "text-align: center"),
         DOM.button(map(k -> k == n ? finish_label : "Next", step), icon(:arrow);
-                   class = map(r -> r ? "btn primary" : "btn busy", ready), onclick = js"event => $(next).notify(true)");
+                   class = map(r -> r ? "at-btn primary" : "at-btn busy", ready), onclick = js"event => $(next).notify(true)");
         class = "at-wizard-foot")
     head = map(k -> DOM.div(DOM.span("$k. $(steps[k].title)"), map(r -> r ? chip("ready", "ok") : chip("open items", "warn"), ready);
-                            class = "panel-head"), step)
-    return DOM.div(DOM.div(stepper; class = "panel at-wizard-steps"),
-                   DOM.div(head, DOM.div(content; class = "panel-body"), footer; class = "panel at-wizard-main");
+                            class = "at-panel-head"), step)
+    return DOM.div(DOM.div(stepper; class = "at-panel at-wizard-steps"),
+                   DOM.div(head, DOM.div(content; class = "at-panel-body"), footer; class = "at-panel at-wizard-main");
                    class = "at-wizard")
 end
 
@@ -404,7 +404,7 @@ function sortablelist(items::Observable{<:AbstractVector}, render; disabled = fa
         handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up);
     }"""
     list = map(items) do xs
-        DOM.div((DOM.div(DOM.span("⠿"; class = "at-sort-handle", onpointerdown = drag), DOM.div(render(x); class = "grow");
+        DOM.div((DOM.div(DOM.span("⠿"; class = "at-sort-handle", onpointerdown = drag), DOM.div(render(x); class = "at-grow");
                          class = "at-sort-item") for x in xs)...; class = "at-sortable")
     end
     return disable(DOM.div(list), disabled)

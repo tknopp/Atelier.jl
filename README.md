@@ -86,7 +86,7 @@ name = Observable("")
 err  = validation(v -> length(v) >= 2 || "Enter at least two characters", name)
 start = Observable(false)
 column(field("Operator", textinput(name); error = err),
-       button("Start", start; class = "btn primary", disabled = map(!, allvalid(err))))
+       button("Start", start; class = "at-btn primary", disabled = map(!, allvalid(err))))
 ```
 
 ### Writing components
@@ -147,6 +147,8 @@ A theme is a set of semantic tokens (`primary`, `accent`, `warn`, `viewer_bg`, â
 `Atelier.TOKENS`) that become CSS variables and drive `makie_theme(t)` / `viewer_theme(t)`.
 Switching rebuilds a page the next time it is shown, so plots follow; state that must survive
 belongs in `ctx.store`. Logos are never part of the package: `with_logo(theme_uzl(), "logo.png")`.
+All CSS classes of Atelier start with `at-`, so they do not collide with an app's own CSS or other
+Bonito components.
 
 **Dark mode** comes for free: `dark(theme)` derives a dark variant from any theme's tokens, and
 apps show a light/dark toggle next to the theme switcher (`AtelierApp(â€¦; dark_mode = false)`
