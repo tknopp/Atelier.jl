@@ -52,7 +52,7 @@ input, select, textarea, button { font-family: var(--font); }
 .main { overflow: auto; background: var(--surface-2); display: flex; flex-direction: column; }
 .header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 32px 12px;
   display: flex; align-items: center; gap: 24px; height: var(--head-h); flex: none; }
-.header .titles { flex: 1; min-width: 0; }
+.header .titles { flex: 1; min-width: 260px; }
 .crumbs { font-size: 14px; color: var(--primary); }
 .crumbs span { color: var(--muted); margin: 0 6px; }
 .header h1 { margin: 2px 0 0; font-size: 28px; line-height: 36px; font-weight: 600;

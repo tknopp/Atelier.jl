@@ -188,8 +188,9 @@ function app_view(app::AtelierApp, start = first(app.pages).id; native = false)
         toggle = !app.dark_mode ? DOM.span() :
             DOM.button(map(d -> d ? icon(:sun) : icon(:moon), darkmode); class = "mode-toggle",
                        title = "Light / dark", onclick = js"event => $(darkmode).notify(!$(darkmode).value)")
-        # The bar layouts have little room: theme and layout become drop-downs there.
-        compact = layout in (:topnav, :menubar)
+        # The bar layouts have little room, and with the layout switch the header gets crowded:
+        # theme and layout become drop-downs then.
+        compact = layout in (:topnav, :menubar) || app.layout_switch
         themes_el = length(app.themes) < 2 ? DOM.span() :
             compact ? select(session, theme_id, [t.id => t.label for t in app.themes]; class = "input compact-select themes") :
                       DOM.span(DOM.span("Theme"), segmented(theme_id, [t.id => t.label for t in app.themes]);
