@@ -542,4 +542,14 @@ select.at-input.compact-select { width: auto; height: 30px; padding: 0 28px 0 10
 .at-menubar select.at-input.compact-select { height: 26px; line-height: 24px; font-size: 12px; background-color: var(--surface); }
 .at-topnav .at-tn-links { min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .at-topnav .at-tn-links::-webkit-scrollbar { display: none; }
+
+/* BonitoWidgets components read --bw-* variables. They point to the theme variables here, so the
+   components follow theme and dark mode; :root:root outranks the defaults BonitoWidgets ships. */
+:root:root { --bw-bg: var(--surface-2); --bw-bg-panel: var(--surface); --bw-bg-bar: var(--surface-2);
+  --bw-bg-hover: var(--primary-lightest); --bw-bg-subtle: var(--surface-2);
+  --bw-text: var(--text); --bw-text-muted: var(--muted); --bw-text-faint: var(--text-3);
+  --bw-accent: var(--primary); --bw-accent-bg: var(--primary-lightest); --bw-accent-hover: var(--primary-dark);
+  --bw-accent-fg: var(--on-primary); --bw-border: var(--border); --bw-border-strong: var(--neutral);
+  --bw-success: var(--accent); --bw-error: var(--danger); --bw-warning: var(--warn);
+  --bw-font: var(--font); --bw-radius: var(--radius-md); --bw-radius-sm: var(--radius-sm); }
 """

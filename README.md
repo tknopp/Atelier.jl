@@ -6,8 +6,10 @@
 **GUI toolkit for Julia.** Build desktop and browser applications in pure Julia, with
 interactive Makie plots as first-class citizens, a themable look and widgets that are bound
 both ways to Observables. Atelier sits on [Bonito](https://github.com/SimonDanisch/Bonito.jl)
-(DOM, sessions, server) and [WGLMakie](https://docs.makie.org/stable/explanations/backends/wglmakie)
-(plots in the page), and opens apps in a native window through Webviews.jl or serves them to a
+(DOM, sessions, server), [BonitoWidgets](https://github.com/SimonDanisch/BonitoWidgets.jl)
+(dockable workspace, splits, floating windows) and
+[WGLMakie](https://docs.makie.org/stable/explanations/backends/wglmakie) (plots in the page), and
+opens apps in a native window through Webviews.jl or serves them to a
 browser.
 
 ![Front panel of the widget gallery](docs/src/assets/screens/theme-neutral-dark.jpg)
@@ -63,6 +65,7 @@ native toolkit with hundreds of widgets.
 | Containers | `panel`, `tabs`, `accordion`, `splitter`, `modal`, `hovertip`, `Toasts` + `toast!`, `field`, `kv`, `chip`, `progressbar` |
 | Data | `datatable` with `Column`s (sorting, search, selection, row context menu), `tree` with `TreeNode`s, `contextmenu` |
 | Layout | `row`, `column`, `grid`, `figbox` and CSS classes for workspaces, tables, tiles, viewports, toolbars |
+| Docking (BonitoWidgets) | `Workspace` with `Panel`s, `tabgroup`, `hsplit`, `vsplit`, `floatpanel`, `workspacelayout`; `SplitContainer`, `FloatingWindow`, `InfiniteList`; colored by the active theme |
 | Instruments | `knob`, `gauge`, `lamp`, `readout`, `levelmeter`, `scope` (oscilloscope with time base, V/div, trigger, Vpp/RMS/frequency), `wizard` with `WizardStep`s, `sortablelist` |
 | Desktop | `openbutton`, `savebutton` (system dialogs in a window, upload/download in a browser), `pick_file(s)`, `pick_folder`, `pick_save_path`, `send_download`, `keymap`, `menu`, `copy_to_clipboard` |
 | Graphics without WebGL | `sparkline_uri`, `bmp_datauri`, `svg_datauri` |

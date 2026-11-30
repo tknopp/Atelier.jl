@@ -42,3 +42,30 @@ Toasts
 toast!
 toast_area
 ```
+
+## Workspace and docking
+
+Atelier passes on the layout components of [BonitoWidgets.jl](https://github.com/SimonDanisch/BonitoWidgets.jl)
+and colors them with the active theme, dark mode included. A `Workspace` holds panels that the
+user rearranges: drag a tab to the edge of another group to split it, onto a tab strip to move
+it there, or out of the area to float it. Panels are moved, never rebuilt, so plots keep zoom
+and camera.
+
+```julia
+k = get!(() -> Observable(3), ctx.store, :k)
+arrangement = get!(() -> Observable(workspacelayout(
+        hsplit(tabgroup("controls"), vsplit(tabgroup("signal", "spectrum"), tabgroup("field"));
+               fractions = [0.28, 0.72]))), ctx.store, :arrangement)
+ws = Workspace([Panel("controls", body(field("k", slider(session, k, 1:1:9))); label = "Controls"),
+                Panel("signal", figbox(sig; height = "100%", minheight = "0"); label = "Signal"),
+                Panel("spectrum", figbox(spec; height = "100%", minheight = "0"); label = "Spectrum"),
+                Panel("field", figbox(img; height = "100%", minheight = "0"); label = "Field")];
+               layout = arrangement)
+DOM.div(ws; style = "height: calc(100vh - var(--chrome-h) - 62px)")
+```
+
+`arrangement` follows every drag; kept in `ctx.store`, it survives the rebuild after a theme
+change, and saved to disk it restores the user's arrangement on the next start. The gallery
+page *Workspace* shows the example. `SplitContainer`, `FloatingWindow` and `InfiniteList` come
+from the same package; their reference is in the
+[BonitoWidgets documentation](https://widgets.bonito.sh/dev).

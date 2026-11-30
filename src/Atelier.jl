@@ -13,6 +13,8 @@ using Bonito, WGLMakie, Webviews, Sockets
 using Bonito: DOM, SVG, onjs, Observables
 using Base64: base64encode, base64decode
 using InteractiveUtils: clipboard
+using BonitoWidgets: BonitoWidgets, Workspace, Panel, tabgroup, hsplit, vsplit, floatpanel, workspacelayout,
+                     SplitContainer, FloatingWindow, InfiniteList
 
 include("theme.jl")
 include("css.jl")
@@ -34,5 +36,8 @@ export FileData, openbutton, savebutton, send_download, pick_file, pick_files, p
 export keymap, shortcut_label, menu, copy_to_clipboard
 export Column, datatable, TreeNode, tree, accordion, splitter, contextmenu
 export knob, gauge, lamp, readout, levelmeter, scope, WizardStep, wizard, sortablelist
+# Layout components of BonitoWidgets.jl; they take their colors from the Atelier theme.
+export Workspace, Panel, tabgroup, hsplit, vsplit, floatpanel, workspacelayout, SplitContainer,
+       FloatingWindow, InfiniteList
 
 end # module

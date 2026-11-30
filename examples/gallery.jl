@@ -1,4 +1,4 @@
-# Widget gallery: every Atelier widget on three pages, with all built-in themes.
+# Widget gallery: every Atelier widget, with all built-in themes.
 #
 #     julia --project=examples examples/gallery.jl            # native window
 #     julia --project=examples examples/gallery.jl --browser  # http://127.0.0.1:8080
@@ -317,6 +317,49 @@ function plots(session, ctx)
              for c in T.series[1:4])...))); minwidth = 340)
 end
 
+"""
+Workspace of BonitoWidgets.jl inside an Atelier page: drag tabs to split, out of the area to
+float. Panels are moved, never rebuilt, so the plots keep zoom and camera. Arrangement and
+`k` live in the store, so they survive the rebuild after a theme change.
+"""
+function workspace(session, ctx)
+    T = ctx.theme[]
+    k = get!(() -> Observable(3), ctx.store, :ws_k)
+    arrangement = get!(ctx.store, :ws_layout) do
+        Observable(workspacelayout(hsplit(tabgroup("controls"), vsplit(tabgroup("signal", "spectrum"), tabgroup("field"));
+                                          fractions = [0.28, 0.72])))
+    end
+    t = 0:0.005:4
+    signal = map(k -> sin.(2π .* t) .+ sin.(2π * k .* t) ./ k, k)
+    sig = with_theme(makie_theme(T)) do
+        f = Figure()
+        lines(f[1, 1], t, signal; linewidth = 2, axis = (xlabel = "t (ms)", ylabel = "V", limits = (nothing, (-2.1, 2.1))))
+        f
+    end
+    spec = with_theme(makie_theme(T)) do
+        f = Figure()
+        stem(f[1, 1], map(k -> [1.0, Float64(k)], k), map(k -> [1.0, 1 / k], k);
+             axis = (xlabel = "f (kHz)", ylabel = "amplitude", limits = (0, 10, 0, 1.1)))
+        f
+    end
+    field_fig = with_theme(viewer_theme(T)) do
+        f = Figure()
+        heatmap(f[1, 1], [sin(x / 6) * cos(y / 9) for x in 1:64, y in 1:64];
+                colormap = T.signal_colormap, axis = (aspect = DataAspect(),))
+        f
+    end
+    controls = body(column(field("Harmonic k", slider(session, k, 1:1:9); value = k),
+                           DOM.p("Drag a tab to the edge of another group to split it, or out of the area to float it. The plots keep their zoom.";
+                                 class = "at-muted at-small")))
+    ws = Workspace([Panel("controls", controls; label = "Controls"),
+                    Panel("signal", figbox(sig; height = "100%", minheight = "0"); label = "Signal"),
+                    Panel("spectrum", figbox(spec; height = "100%", minheight = "0"); label = "Spectrum"),
+                    Panel("field", DOM.div(figbox(field_fig; height = "100%", minheight = "0");
+                                           class = "at-viewport", style = "height: 100%"); label = "Field")];
+                   layout = arrangement)
+    return DOM.div(ws; style = "height: calc(100vh - var(--chrome-h) - 62px); min-height: 480px")
+end
+
 function gallery_menus(session, ctx)
     go(id) = () -> (ctx.goto[] = id)
     docs() = evaljs(session, js"window.open('https://tknopp.github.io/Atelier.jl/dev/', '_blank')")
@@ -346,7 +389,8 @@ const GALLERY = AtelierApp([
         AtelierPage("forms", "Widgets", "Forms", "Validation, disabled state and an own component built on the same contract.", :check, forms),
         AtelierPage("desktop", "Widgets", "Desktop", "Files, clipboard, menus and keyboard shortcuts, in a window and in the browser.", :file, desktop),
         AtelierPage("containers", "Widgets", "Containers", "Tabs, dialogs, notifications and tooltips.", :steps, containers),
-        AtelierPage("plots", "Graphics", "Plots", "Makie figures and light-weight graphics follow the theme.", :wave, plots)];
+        AtelierPage("plots", "Graphics", "Plots", "Makie figures and light-weight graphics follow the theme.", :wave, plots),
+        AtelierPage("workspace", "Graphics", "Workspace", "Dockable panels from BonitoWidgets.jl in the Atelier theme.", :grid, workspace)];
     title = "Atelier", subtitle = "Widget gallery", themes = [theme_neutral(), theme_uzl(), theme_tuhh()],
     version = "Atelier v$(pkgversion(Atelier))", status = "Simulation", layout_switch = true,
     menus = gallery_menus, toolbar = gallery_toolbar)
