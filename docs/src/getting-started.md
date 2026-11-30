@@ -2,10 +2,10 @@
 
 ## Installation
 
-Atelier is not registered yet. Add it from its folder (or later its repository):
+Atelier is not registered yet. Add it from GitHub:
 
 ```julia
-pkg> add /path/to/Atelier
+pkg> add https://github.com/tknopp/Atelier.jl
 ```
 
 ## A first app

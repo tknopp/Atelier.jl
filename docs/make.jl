@@ -6,7 +6,6 @@ const REPO = "github.com/tknopp/Atelier.jl"
 makedocs(;
     modules = [Atelier],
     authors = "Tobias Knopp",
-    remotes = nothing,          # no source links while Atelier lives inside another repository
     sitename = "Atelier.jl",
     format = DocumenterVitepress.MarkdownVitepress(
         repo = "https://" * REPO,

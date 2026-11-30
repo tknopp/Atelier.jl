@@ -1,11 +1,20 @@
 # Atelier.jl
 
+[![CI](https://github.com/tknopp/Atelier.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/tknopp/Atelier.jl/actions/workflows/CI.yml)
+[![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://tknopp.github.io/Atelier.jl/dev/)
+
 **GUI toolkit for Julia.** Build desktop and browser applications in pure Julia, with
 interactive Makie plots as first-class citizens, a themable look and widgets that are bound
 both ways to Observables. Atelier sits on [Bonito](https://github.com/SimonDanisch/Bonito.jl)
 (DOM, sessions, server) and [WGLMakie](https://docs.makie.org/stable/explanations/backends/wglmakie)
 (plots in the page), and opens apps in a native window through Webviews.jl or serves them to a
 browser.
+
+![Front panel of the widget gallery](docs/src/assets/screens/theme-neutral-dark.jpg)
+
+```julia
+pkg> add https://github.com/tknopp/Atelier.jl     # not registered yet
+```
 
 ```julia
 using Atelier, WGLMakie
