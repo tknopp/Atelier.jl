@@ -42,7 +42,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
         working-directory: test/browser
       - run: julia --project=examples -e 'using Pkg; Pkg.instantiate(); using Atelier, WGLMakie'
       - run: test/browser/run.sh --full
