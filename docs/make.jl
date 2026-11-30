@@ -11,7 +11,7 @@ makedocs(;
         repo = "https://" * REPO,
         devbranch = "main",
         devurl = "dev",
-        deploy_url = "tknopp.github.io/Atelier.jl",
+        deploy_url = "https://tknopp.github.io/Atelier.jl",
         description = "GUIs in pure Julia: themable widgets, Makie plots and instruments, in a window or the browser.",
     ),
     pages = [
