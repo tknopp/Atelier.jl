@@ -57,6 +57,12 @@ const ICON_PATHS = Dict(
     :moon     => ["M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"],
 )
 
+"""
+    icon(name::Symbol)
+
+Line icon as inline SVG in the current text color, e.g. `icon(:play)`. Available names are the
+keys of `Atelier.ICON_PATHS`.
+"""
 icon(name::Symbol) = SVG.svg((SVG.path(; d) for d in ICON_PATHS[name])...;
     viewBox = "0 0 24 24", fill = "none", stroke = "currentColor",
     var"stroke-width" = "2", var"stroke-linecap" = "round", var"stroke-linejoin" = "round")
@@ -104,6 +110,7 @@ function bmp_datauri(img::AbstractMatrix{<:Real}; colormap = :grays, crange = no
     return "data:image/bmp;base64," * base64encode(take!(io))
 end
 
+"""SVG markup as a data URI, for `DOM.img(src = …)`."""
 svg_datauri(svg::AbstractString) = "data:image/svg+xml;base64," * base64encode(svg)
 
 """
@@ -126,11 +133,18 @@ end
 
 # --- layout ----------------------------------------------------------------------------
 
+"""
+    panel(title, children...; extra = nothing, class = "")
+
+Card with a header line. `extra` is shown right-aligned in the header (text, an Observable or
+DOM such as a button); wrap the content in `body` for the usual padding.
+"""
 panel(title, body...; extra = nothing, class = "") =
     DOM.div(DOM.div(DOM.span(title), extra === nothing ? DOM.span() : DOM.span(extra; class = "extra");
                     class = "panel-head"),
             body...; class = "panel $class")
 
+"""Padded content area of a `panel`; `class = "tight"` or `"flush"` for less padding."""
 body(children...; class = "") = DOM.div(children...; class = "panel-body $class")
 
 """
@@ -149,8 +163,10 @@ function field(label, children...; value = nothing, hint = nothing, error = noth
     return DOM.div(head, children..., msg; class = map(e -> isempty(e) ? "field" : "field invalid", error))
 end
 
+"""Key–value list from pairs or tuples, e.g. `kv([("Grid", "21³"), ("Averages", 10)])`."""
 kv(pairs) = DOM.dl((x for (k, v) in pairs for x in (DOM.dt(k), DOM.dd(v)))...; class = "kv")
 
+"""Small status label; `kind` is `"ok"`, `"warn"`, `"err"`, `"info"` or `"neutral"`."""
 chip(text, kind = "neutral") = DOM.span(text; class = "chip $kind")
 
 # --- inputs ----------------------------------------------------------------------------
@@ -183,6 +199,12 @@ end
 """`Observable{Bool}` that is true while none of the given error messages is set."""
 allvalid(errors::Observable{String}...) = map((es...) -> all(isempty, es), errors...)
 
+"""
+    button(label, clicked::Observable; class = "btn", ic = nothing, title = "", disabled = false)
+
+Button that notifies `clicked` on every click. `class` adds a variant (`"btn primary"`,
+`"btn action"`, `"btn danger"`, `"btn ghost"`, `"btn small"`, `"btn block"`), `ic` an icon.
+"""
 function button(label, clicked::Observable; class = "btn", ic = nothing, title = "", disabled = false)
     return disable(DOM.button(ic === nothing ? DOM.span() : icon(ic), label; class, title,
                               onclick = js"event => $(clicked).notify(true)"), disabled)
@@ -251,17 +273,20 @@ function segmented(value::Observable{String}, options; block = false, disabled =
     return disable(DOM.div(btns...; class = block ? "seg block" : "seg"), disabled)
 end
 
+"""On/off toggle bound to `value`."""
 function switch(value::Observable{Bool}, label; disabled = false)
     return disable(DOM.div(DOM.span(label), DOM.span(; class = "knob");
                            class = map(v -> v ? "switch on" : "switch", value),
                            onclick = js"event => $(value).notify(!$(value).value)"), disabled)
 end
 
+"""Single-line text field; `value` follows every keystroke."""
 function textinput(value::Observable{String}; placeholder = "", class = "input", disabled = false)
     return disable(DOM.input(; type = "text", value = value[], placeholder, class,
                              oninput = js"event => $(value).notify(event.target.value)"), disabled)
 end
 
+"""Horizontal progress bar for a fraction between 0 and 1."""
 function progressbar(fraction::Observable{<:Real})
     return DOM.div(DOM.div(; style = map(p -> "width: $(round(100p; digits = 1))%", fraction));
                    class = "progress")

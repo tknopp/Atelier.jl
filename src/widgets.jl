@@ -139,6 +139,7 @@ function toast!(t::Toasts, message; kind = "info", seconds = 4)
     return nothing
 end
 
+"""Where the notifications of `t` appear; place it once in the page."""
 toast_area(t::Toasts) = DOM.div(map(t.items) do xs
     DOM.div((DOM.div(msg; class = "at-toast $kind") for (_, kind, msg) in xs)...)
 end; class = "at-toasts")

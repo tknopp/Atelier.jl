@@ -162,6 +162,15 @@ hides it). Own CSS that sticks to the variables follows automatically.
   handler of a browser message.
 - Errors in callbacks triggered from the browser are dropped silently; wrap them in `logerrors`.
 
+## Documentation
+
+The documentation is a VitePress site built with DocumenterVitepress:
+
+```sh
+julia --project=docs docs/make.jl                 # builds into docs/build
+test/browser/screenshots.sh                       # regenerates the screenshots from the gallery
+```
+
 ## Tests
 
 `Pkg.test()` checks themes, helpers and that every widget renders. The browser test
