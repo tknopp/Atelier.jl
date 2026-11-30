@@ -318,16 +318,17 @@ WizardStep(title, content; subtitle = "", ready = Observable(true)) =
     WizardStep(string(title), string(subtitle), content, ready)
 
 """
-    wizard(steps; step = Observable(1), on_finish = () -> nothing, finish_label = "Finish")
+    wizard(steps; step = Observable(1), reached = Observable(step[]), on_finish = () -> nothing,
+           finish_label = "Finish")
 
-Step-by-step assistant: a stepper (completed steps can be revisited), the current step's
+Step-by-step assistant: a stepper (steps up to `reached` can be revisited), the current step's
 content and Back/Next. Next is enabled while the step's `ready` is true; on the last step it
-calls `on_finish`.
+calls `on_finish`. Pass `step` and `reached` from `ctx.store` to keep the progress when the
+page is rebuilt (e.g. on a theme switch).
 """
-function wizard(steps::Vector{WizardStep}; step::Observable{Int} = Observable(1), on_finish = () -> nothing,
-                finish_label = "Finish")
+function wizard(steps::Vector{WizardStep}; step::Observable{Int} = Observable(1),
+                reached::Observable{Int} = Observable(step[]), on_finish = () -> nothing, finish_label = "Finish")
     n = length(steps)
-    reached = Observable(step[])
     on(s -> reached[] = Base.max(reached[], s), step)
     next, back, goto = Observable(false), Observable(false), Observable(0)
     on(next) do _
