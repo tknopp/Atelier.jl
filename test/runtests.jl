@@ -1,4 +1,4 @@
-using Test, Atelier, HTTP
+using Test, Atelier, HTTP, Random
 using Atelier: Observable, TOKENS, logo_uri, font_face_css, DOM, Bonito
 
 @testset "Atelier" begin
@@ -45,6 +45,21 @@ using Atelier: Observable, TOKENS, logo_uri, font_face_css, DOM, Bonito
         el = DOM.p("x")
         @test disable(el, false) === el
         @test disable(el, true) !== el
+    end
+
+    @testset "instrument geometry" begin
+        @test all(isapprox.(Atelier.polar(50, 50, 10, 90), (60, 50); atol = 1e-9))
+        @test all(isapprox.(Atelier.polar(50, 50, 10, 0), (50, 40); atol = 1e-9))
+        @test Atelier.frac(5, 0, 10) == 0.5 && Atelier.frac(-1, 0, 10) == 0 && Atelier.frac(11, 0, 10) == 1
+        @test occursin(" 1 1 ", Atelier.arc_d(50, 50, 40, -135, 135))      # large arc flag for > 180°
+        @test Atelier.fmtnum(3.14159, 2) == "3.14" && Atelier.fmtnum(2.6, 0) == "3"
+        fs = 200_000; t = (0:3999) ./ fs
+        rng = Random.MersenneTwister(1)
+        for (f, a, harm, noise) in ((2500, 1.3, 0.3, 0.42), (500, 1.0, 0.0, 0.3), (8000, 1.0, 0.3, 0.3))
+            x = a .* (sin.(2π * f .* t) .+ harm .* sin.(2π * 3f .* t)) .+ noise .* randn(rng, 4000)
+            r = Atelier.rising_crossings(x)
+            @test isapprox((length(r) - 1) * fs / (r[end] - r[1]), f; rtol = 0.01)
+        end
     end
 
     @testset "desktop helpers" begin
@@ -97,7 +112,14 @@ using Atelier: Observable, TOKENS, logo_uri, font_face_css, DOM, Bonito
                                    menu_items = r -> ["Show" => () -> nothing], limit = 5);
                          direction = :vertical, height = 400),
                 accordion(["One" => DOM.p("1"), "Two" => DOM.p("2")]; exclusive = true, open = ["One"]),
-                contextmenu(DOM.span("right-click"), ["A" => () -> nothing, :sep, "B" => () -> nothing]))
+                contextmenu(DOM.span("right-click"), ["A" => () -> nothing, :sep, "B" => () -> nothing]),
+                row(knob(x; min = 0, max = 1, unit = "V", label = "Gain"), knob(n; min = 1, max = 8),
+                    gauge(x; max = 1, warn = 0.7, alarm = 0.9), gauge(x; max = 5, warn = -3.2, alarm = -2.5),
+                    lamp("ok", "fine"), lamp(Observable("err")), readout(x; label = "x", history = 10, warn = -0.2),
+                    levelmeter(x; warn = 0.8), levelmeter(x; vertical = false)),
+                scope(session, ctx, Observable(sin.(range(0, 40π; length = 4000))); fs = 1e5),
+                wizard([WizardStep("A", DOM.p("a")), WizardStep("B", () -> DOM.p("b"); ready = Observable(false))]),
+                sortablelist(Observable(["a", "b", "c"]), x -> DOM.span(x)))
         end
         app = AtelierApp([AtelierPage("w", "Test", "Widgets", "All widgets.", :grid, all_widgets),
                           AtelierPage("e", "Test", "Error", "Fails.", :warn, (s, c) -> error("boom"))];

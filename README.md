@@ -54,6 +54,7 @@ native toolkit with hundreds of widgets.
 | Containers | `panel`, `tabs`, `accordion`, `splitter`, `modal`, `hovertip`, `Toasts` + `toast!`, `field`, `kv`, `chip`, `progressbar` |
 | Data | `datatable` with `Column`s (sorting, search, selection, row context menu), `tree` with `TreeNode`s, `contextmenu` |
 | Layout | `row`, `column`, `grid`, `figbox` and CSS classes for workspaces, tables, tiles, viewports, toolbars |
+| Instruments | `knob`, `gauge`, `lamp`, `readout`, `levelmeter`, `scope` (oscilloscope with time base, V/div, trigger, Vpp/RMS/frequency), `wizard` with `WizardStep`s, `sortablelist` |
 | Desktop | `openbutton`, `savebutton` (system dialogs in a window, upload/download in a browser), `pick_file(s)`, `pick_folder`, `pick_save_path`, `send_download`, `keymap`, `menu`, `copy_to_clipboard` |
 | Graphics without WebGL | `sparkline_uri`, `bmp_datauri`, `svg_datauri` |
 | Plumbing | `live_loop` (stops when the page is left), `detached`, `logerrors` |
@@ -84,6 +85,22 @@ column(field("Operator", textinput(name); error = err),
 A component is a function that returns DOM, takes its state as Observables and styles itself
 with the theme variables (`var(--primary)`, `var(--danger)`, …). `lamp` in
 `examples/gallery.jl` is a complete example in ten lines.
+
+## Instrument profile
+
+Front-panel controls and displays are SVG driven by Observables: they follow the theme, cost no
+WebGL context and update as fast as the values change.
+
+```julia
+freq = Observable(2.5)
+knob(freq; min = 0.5, max = 10, step = 0.1, unit = "kHz", label = "Frequency")   # drag or scroll
+gauge(temp; min = 15, max = 60, unit = "°C", warn = 38, alarm = 44)
+gauge(flow; max = 5, unit = "l/min", warn = -3.2, alarm = -2.5)                   # negative: lower limit
+lamp(map(t -> t > 44 ? "err" : "ok", temp), "Coil")
+scope(session, ctx, buffer; fs = 200_000)        # update `buffer` from a live_loop
+```
+
+`wizard` takes `WizardStep(title, content; ready)`; Next stays disabled until `ready` is true.
 
 ## Data widgets
 
@@ -135,7 +152,8 @@ hides it). Own CSS that sticks to the variables follows automatically.
 3. **Widgets, wave 1** (done): data table with sorting, search, selection and row menu; tree;
    accordion; splitter; context menu. File input came with step 2.
 4. **Widgets, wave 2.** Date picker, color picker, command palette, log console.
-5. **Instrument profile.** Knob, gauge, status lamp, oscilloscope view, wizard, sortable lists.
+5. **Instrument profile** (done): knob, gauge, lamp, readout, level meter, oscilloscope view,
+   wizard, sortable list.
 
 ## Things to know
 

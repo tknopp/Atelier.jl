@@ -8,12 +8,12 @@ using Atelier: DOM, Observable
 using Random: MersenneTwister
 
 """
-    lamp(state::Observable{String}, label; disabled = false)
+    beacon(state::Observable{String}, label; disabled = false)
 
 Example of an own component following the widget contract: state in an Observable, styling
 through theme variables, `disabled` routed through `disable`.
 """
-function lamp(state::Observable{String}, label; disabled = false)
+function beacon(state::Observable{String}, label; disabled = false)
     color(s) = s == "ok" ? "var(--accent)" : s == "warn" ? "var(--warn)" : s == "err" ? "var(--danger)" : "var(--neutral)"
     dot = DOM.span(; style = map(s -> "display: inline-block; width: 14px; height: 14px; border-radius: 50%; " *
                                       "background: $(color(s)); box-shadow: 0 0 0 4px color-mix(in srgb, $(color(s)) 20%, transparent)", state))
@@ -40,10 +40,10 @@ function forms(session, ctx)
             row(button("Start", start; class = "btn primary", ic = :play, disabled = blocked),
                 switch(locked, "Lock form"); gap = 24))),
         panel("Own component", body(column(
-            lamp(state, map(s -> s == "ok" ? "Ready to start" : s == "warn" ? "Form incomplete" : "Locked", state)),
-            lamp(Observable("err"), "Interlock open"),
-            lamp(Observable("ok"), "Disabled lamp"; disabled = true),
-            DOM.p("`lamp` is ten lines in examples/gallery.jl: an Observable for the state, theme " *
+            beacon(state, map(s -> s == "ok" ? "Ready to start" : s == "warn" ? "Form incomplete" : "Locked", state)),
+            beacon(Observable("err"), "Interlock open"),
+            beacon(Observable("ok"), "Disabled beacon"; disabled = true),
+            DOM.p("`beacon` is ten lines in examples/gallery.jl: an Observable for the state, theme " *
                   "variables for the colors and `disable` for the contract."; class = "muted small"); gap = 14))),
         toast_area(t); minwidth = 340)
 end
@@ -213,6 +213,82 @@ function data(session, ctx)
         toast_area(t))
 end
 
+function instruments(session, ctx)
+    freq = Observable(2.5); amp = Observable(0.8); noise = Observable(0.05); harm = Observable(0.3)
+    temp = Observable(24.0); flow = Observable(4.1); load = [Observable(0.3) for _ in 1:3]
+    fs = 200_000.0
+    signal = Observable(zeros(4000))
+    phase = Ref(0.0)
+    live_loop(session, ctx, 0.1) do
+        t = (0:3999) ./ fs
+        f = 1000freq[]
+        x = amp[] .* (sin.(2π * f .* t .+ phase[]) .+ harm[] .* sin.(2π * 3f .* t .+ 3phase[])) .+ noise[] .* randn(4000)
+        phase[] = mod(phase[] + 2π * f * 4000 / fs * 0.37, 2π)
+        signal[] = x
+        temp[] = clamp(temp[] + 0.3 * (22 + 18amp[] - temp[]) * 0.2 + 0.2randn(), 15, 60)
+        flow[] = clamp(4.1 - 1.8 * noise[] / 0.5 + 0.05randn(), 0, 5)
+        for (i, l) in enumerate(load)
+            l[] = clamp(amp[] * (0.55 + 0.2i) + 0.03randn(), 0, 1)
+        end
+    end
+    state = map((t, f) -> t >= 44 || f <= 2.5 ? "err" : t >= 38 || f <= 3.2 ? "warn" : "ok", temp, flow)
+    return column(
+        grid(
+            panel("Signal generator", body(row(
+                knob(freq; min = 0.5, max = 10, step = 0.1, unit = "kHz", label = "Frequency"),
+                knob(amp; min = 0, max = 2, step = 0.05, unit = "V", label = "Amplitude"),
+                knob(harm; min = 0, max = 1, step = 0.05, label = "3rd harmonic"),
+                knob(noise; min = 0, max = 0.5, step = 0.01, unit = "V", label = "Noise"); gap = 18, wrap = true))),
+            panel("Cooling", body(row(
+                gauge(temp; min = 15, max = 60, unit = "°C", label = "Coil temperature", warn = 38, alarm = 44),
+                gauge(flow; min = 0, max = 5, unit = "l/min", label = "Cooling flow", warn = -3.2, alarm = -2.5, digits = 2);
+                gap = 10, wrap = true)));
+            minwidth = 420),
+        grid(
+            DOM.div(scope(session, ctx, signal; fs, label = "RX", height = "330px"); style = "grid-column: span 2"),
+            panel("Status", body(column(
+                row(lamp(state, map(s -> s == "ok" ? "System ready" : s == "warn" ? "Check cooling" : "Interlock", state)),
+                    lamp("info", "Simulation"); gap = 24, wrap = true),
+                readout(temp; label = "Coil temperature", unit = "°C", warn = 38, alarm = 44, history = 60),
+                row((levelmeter(l; warn = 0.8, alarm = 0.95, label = ax, length = 110) for (l, ax) in zip(load, ("X", "Y", "Z")))...;
+                    gap = 22); gap = 16)));
+            cols = 3))
+end
+
+function procedures(session, ctx)
+    t = Toasts()
+    checked = [Observable(false) for _ in 1:3]
+    operator = Observable("")
+    grid_size = Observable("21")
+    progress = Observable(0.0)
+    steps = [
+        WizardStep("Prepare", column(DOM.p("Bring the scanner into a safe state."),
+                                     checkbox(checked[1], "Scanner in standby"), checkbox(checked[2], "Bore is empty"),
+                                     checkbox(checked[3], "Cooling running"));
+                   subtitle = "Checklist", ready = map((a...) -> all(a), checked...)),
+        WizardStep("Parameters", column(field("Grid", segmented(grid_size, ["15" => "15³", "21" => "21³", "31" => "31³"]; block = true)),
+                                        field("Operator", textinput(operator; placeholder = "Your name")));
+                   subtitle = "Grid and operator", ready = map(o -> length(strip(o)) >= 2, operator)),
+        WizardStep("Run", () -> begin
+                       start = Observable(false)
+                       on(detached() do _
+                           for i in 1:40
+                               progress[] = i / 40; sleep(0.05)
+                           end
+                       end, start)
+                       column(button("Start scan", start; class = "btn primary", ic = :play), progressbar(progress),
+                              DOM.div(map(p -> p >= 1 ? "Scan complete" : "$(round(Int, 100p)) %", progress); class = "status-line"))
+                   end; subtitle = "Robot scan", ready = map(>=(1), progress))]
+    queue = Observable(["Background", "System matrix 21³", "Phantom: resolution", "Phantom: sensitivity", "Background"])
+    return column(
+        DOM.div(wizard(steps; on_finish = () -> toast!(t, "Calibration finished by $(operator[])"; kind = "ok"))),
+        panel("Measurement queue", body(column(
+            DOM.p("Drag the handles to reorder; the order lives in an Observable."; class = "muted small"),
+            sortablelist(queue, x -> DOM.span(x)),
+            DOM.div(map(q -> "Next: " * first(q), queue); class = "callout info"); gap = 12)); class = "at-narrow"),
+        toast_area(t); gap = 20)
+end
+
 function plots(session, ctx)
     T = ctx.theme[]
     k = Observable(3)
@@ -240,6 +316,8 @@ end
 
 const GALLERY = AtelierApp([
         AtelierPage("inputs", "Widgets", "Inputs", "Numbers, choices, toggles and text, all bound to Observables.", :grid, inputs),
+        AtelierPage("instruments", "Instruments", "Front panel", "Knobs, gauges, lamps, readouts, level meters and an oscilloscope on a live signal.", :gauge, instruments),
+        AtelierPage("procedures", "Instruments", "Procedures", "A step-by-step wizard and a reorderable measurement queue.", :steps, procedures),
         AtelierPage("data", "Widgets", "Data", "Tree, sortable and searchable table, context menu, accordion and splitters.", :folder, data),
         AtelierPage("forms", "Widgets", "Forms", "Validation, disabled state and an own component built on the same contract.", :check, forms),
         AtelierPage("desktop", "Widgets", "Desktop", "Files, clipboard, menus and keyboard shortcuts, in a window and in the browser.", :file, desktop),
