@@ -10,8 +10,16 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--surfac
   font-family: var(--font); font-size: 16px; line-height: 24px; color: var(--text);
   -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
 input, select, textarea, button { font-family: var(--font); }
-.app { display: grid; grid-template-columns: 240px 1fr; grid-template-rows: 1fr 28px;
-  height: 100vh; }
+/* Layouts. --chrome-h is the height of the frame around the content; heights of figures and
+   workspaces that fill the window subtract it. */
+.app { height: 100vh; --chrome-h: 144px; }
+.app.layout-sidebar { display: grid; grid-template-columns: 240px 1fr; grid-template-rows: 1fr 28px; }
+.app.layout-topnav, .app.layout-menubar, .app.layout-single { display: flex; flex-direction: column; }
+.app.layout-topnav > .main, .app.layout-menubar > .main, .app.layout-single > .main { flex: 1; min-height: 0; }
+.app.layout-topnav { --chrome-h: 168px; }
+.app.layout-menubar { --chrome-h: 150px; }
+.app.layout-single { --chrome-h: 112px; }
+.app:not(.layout-sidebar) > .statusbar { flex: none; height: 28px; }
 /* Sidebar */
 .sidebar { grid-row: 1 / 3; background: var(--sidebar-bg); color: var(--sidebar-fg); display: flex;
   flex-direction: column; padding: 0 0 12px; overflow-y: auto; }
@@ -57,7 +65,7 @@ input, select, textarea, button { font-family: var(--font); }
 .cols-3 { grid-template-columns: 240px minmax(0, 1fr) 300px; }
 /* Workspace: side column scrolls on its own, the main area stays in view. */
 .workspace { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px;
-  height: calc(100vh - 206px); min-height: 560px; }
+  height: calc(100vh - var(--chrome-h) - 62px); min-height: 560px; }
 .workspace > .side { overflow-y: auto; padding-right: 6px; margin-right: -6px; }
 .workspace > .side > * + * { margin-top: 16px; }
 .workspace > .area { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
@@ -224,7 +232,8 @@ table.data tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
 .stat-strip .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em;
   font-weight: 600; }
 .stat-strip .v { font-size: 20px; font-weight: 600; color: var(--heading); font-variant-numeric: tabular-nums; }
-.statusbar { grid-column: 2; display: flex; gap: 24px; align-items: center; padding: 0 16px;
+.layout-sidebar > .statusbar { grid-column: 2; }
+.statusbar { display: flex; gap: 24px; align-items: center; padding: 0 16px;
   border-top: 1px solid var(--border); background: var(--surface); font-size: 12px;
   color: var(--muted); }
 .statusbar .right { margin-left: auto; }
@@ -480,4 +489,54 @@ table.data tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
 .at-sort-handle { cursor: grab; color: var(--muted); font-size: 16px; touch-action: none; user-select: none; padding: 0 2px; }
 .at-sort-item.dragging .at-sort-handle { cursor: grabbing; }
 .at-narrow { max-width: 560px; }
+
+/* Compact header (topnav, single) */
+.header.compact { height: auto; min-height: 76px; padding: 12px 32px; }
+.header.compact h1 { font-size: 22px; line-height: 28px; margin: 0; }
+.header.compact .crumbs { display: none; }
+.header.compact .lede { font-size: 14px; }
+.header .at-menus { display: flex; gap: 4px; }
+
+/* Top navigation */
+.topnav { height: 56px; flex: none; display: flex; align-items: center; gap: 20px; padding: 0 24px;
+  background: var(--surface); border-bottom: 1px solid var(--border); }
+.tn-logo { display: flex; align-items: center; }
+.tn-logo .logo { max-height: 38px; width: auto; max-width: 180px; }
+.tn-logo .wordmark { font-size: 18px; }
+.tn-logo .wordmark svg { width: 24px; height: 24px; }
+.tn-links { display: flex; gap: 2px; height: 100%; }
+.tn-item { display: flex; align-items: center; gap: 8px; padding: 0 12px; cursor: pointer; font-size: 15px;
+  color: var(--text-2); border-bottom: 2px solid transparent; white-space: nowrap; }
+.tn-item svg { width: 17px; height: 17px; }
+.tn-item:hover { color: var(--heading); background: var(--surface-2); }
+.tn-item.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 500; }
+
+/* Menu bar, toolbar and page tabs (classic desktop program) */
+.menubar { height: 36px; flex: none; display: flex; align-items: center; gap: 2px; padding: 0 8px;
+  background: var(--surface-2); border-bottom: 1px solid var(--border); }
+.menubar .mb-title { font-weight: 600; color: var(--heading); padding: 0 12px 0 6px; font-size: 14px; }
+.menubar .at-menu-btn { border-color: transparent; background: transparent; height: 28px; font-weight: 400; }
+.menubar .at-menu-btn:hover, .menubar .at-menu:focus-within .at-menu-btn { background: var(--surface); border-color: var(--border); }
+.menubar .at-menu-btn .at-caret { display: none; }
+.menubar .theme-switch .seg button { padding: 2px 10px; font-size: 12px; }
+.menubar .mode-toggle { height: 26px; width: 30px; }
+.at-apptoolbar { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 12px;
+  background: var(--surface); border-bottom: 1px solid var(--border); }
+.at-apptoolbar .btn { height: 32px; font-size: 14px; padding: 4px 10px; }
+.mb-tabs { flex: none; display: flex; gap: 2px; padding: 4px 12px 0; background: var(--surface);
+  border-bottom: 1px solid var(--border); }
+.mb-tab { display: inline-flex; align-items: center; gap: 7px; border: 1px solid transparent; border-bottom: 0;
+  background: none; padding: 6px 14px; font: 400 14px var(--font); color: var(--text-2); cursor: pointer;
+  border-radius: var(--radius-md) var(--radius-md) 0 0; margin-bottom: -1px; }
+.mb-tab svg { width: 15px; height: 15px; }
+.mb-tab:hover { color: var(--heading); }
+.mb-tab.active { background: var(--surface-2); border-color: var(--border); color: var(--heading); font-weight: 500; }
+.layout-menubar > .main > .content { padding: 20px 24px 24px; }
+
+.at-menus { display: flex; gap: 4px; align-items: center; }
+.switcher { flex: none; gap: 10px; }
+select.input.compact-select { width: auto; height: 30px; padding: 0 28px 0 10px; font-size: 13px; line-height: 28px; }
+.menubar select.input.compact-select { height: 26px; line-height: 24px; font-size: 12px; background-color: var(--surface); }
+.topnav .tn-links { min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.topnav .tn-links::-webkit-scrollbar { display: none; }
 """

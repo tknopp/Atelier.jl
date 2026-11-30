@@ -25,6 +25,7 @@ Per-window state handed to every page.
 - `theme`: active theme; read it while building (`palette(ctx)`, `makie_theme(ctx.theme[])`)
 - `native`: true in a native window (`run_window`), false in a browser; decides between system
   dialogs and upload/download
+- `layout`: the frame the page is shown in (`:sidebar`, `:topnav`, `:menubar`, `:single`)
 """
 struct ViewContext
     store::Dict{Symbol, Any}
@@ -32,6 +33,7 @@ struct ViewContext
     goto::Observable{String}
     theme::Observable{AtelierTheme}
     native::Bool
+    layout::Symbol
 end
 
 """Color tokens of the active theme."""
@@ -66,15 +68,27 @@ function live_loop(f, session, ctx::ViewContext, dt)
 end
 
 """
-    AtelierApp(pages; title, subtitle = "", themes = [theme_neutral()], dark_mode = true,
-               css = "", status = "", version = "", header = nothing)
+    AtelierApp(pages; title, subtitle = "", layout = :sidebar, themes = [theme_neutral()],
+               dark_mode = true, css = "", status = "", version = "", header = nothing,
+               menus = nothing, toolbar = nothing)
 
+- `layout`: the frame around the pages (see `LAYOUTS`):
+  - `:sidebar`: navigation column on the left, as in instrument software with many views
+  - `:topnav`: navigation bar at the top, as on a web site
+  - `:menubar`: menu bar, toolbar and page tabs, as in a classic desktop program
+  - `:single`: one page without navigation, for tools and dashboards
 - `themes`: the first one is active at start; with more than one, the header shows a switcher
 - `dark_mode`: show a light/dark toggle; the dark variants are derived with `dark(theme)`
 - `css`: additional page CSS of the app, may use the theme variables (`var(--primary)` …)
 - `status`: text in the sidebar foot, e.g. the connected device
-- `header`: optional `(session, ctx) -> DOM` shown in the header, e.g. menus and a `keymap`
-  with app-wide shortcuts
+- `header`: optional `(session, ctx) -> DOM` shown in the header, e.g. a `keymap` with
+  app-wide shortcuts
+- `menus`: optional `(session, ctx) -> [menu(…), …]`; the menu bar of `:menubar`, placed in the
+  header in the other layouts
+- `toolbar`: optional `(session, ctx) -> DOM`; a toolbar row below the menu bar in `:menubar`,
+  above the page in the other layouts
+- `layout_switch`: show buttons that reload the app in another layout (`?layout=…` in the URL);
+  meant for demos, page state is lost on the switch
 """
 struct AtelierApp
     pages::Vector{AtelierPage}
@@ -86,12 +100,28 @@ struct AtelierApp
     status::String
     version::String
     header::Union{Nothing, Function}
+    layout::Symbol
+    menus::Union{Nothing, Function}
+    toolbar::Union{Nothing, Function}
+    layout_switch::Bool
 end
 
-AtelierApp(pages; title, subtitle = "", themes = [theme_neutral()], dark_mode = true, css = "",
-           status = "", version = "", header = nothing) =
-    AtelierApp(collect(AtelierPage, pages), title, subtitle, collect(AtelierTheme, themes), dark_mode,
-               css, status, version, header)
+"""Frames an `AtelierApp` can be shown in; see its `layout` keyword."""
+const LAYOUTS = (:sidebar, :topnav, :menubar, :single)
+
+function AtelierApp(pages; title, subtitle = "", layout = :sidebar, themes = [theme_neutral()],
+                    dark_mode = true, css = "", status = "", version = "", header = nothing,
+                    menus = nothing, toolbar = nothing, layout_switch = false)
+    layout in LAYOUTS || throw(ArgumentError("layout must be one of $(join(LAYOUTS, ", ")), got :$layout"))
+    pages = pages isa AtelierPage ? [pages] : collect(AtelierPage, pages)
+    return AtelierApp(pages, title, subtitle, collect(AtelierTheme, themes), dark_mode, css, status, version,
+                      header, layout, menus, toolbar, layout_switch)
+end
+
+"""Same app in another layout, e.g. `with_layout(app, :menubar)`."""
+with_layout(app::AtelierApp, layout::Symbol) =
+    AtelierApp(app.pages; app.title, app.subtitle, layout, app.themes, app.dark_mode, app.css,
+               app.status, app.version, app.header, app.menus, app.toolbar, app.layout_switch)
 
 page(app::AtelierApp, id) = app.pages[something(findfirst(p -> p.id == id, app.pages), 1)]
 
@@ -101,17 +131,18 @@ function nav_item(p::AtelierPage, current::Observable{String})
         onclick = js"event => $(current).notify($(p.id))")
 end
 
+logo_view(app::AtelierApp, theme) = map(theme) do t
+    uri = logo_uri(t)
+    uri === nothing ? DOM.div(icon(:wave), DOM.span(app.title); class = "wordmark") :
+                      DOM.img(; src = uri, alt = t.label, class = "logo")
+end
+
 function sidebar(app::AtelierApp, current, theme)
     groups = unique(p.group for p in app.pages)
     nav = [DOM.div(DOM.div(g; class = "nav-section"),
                    (nav_item(p, current) for p in app.pages if p.group == g)...) for g in groups]
-    logo = map(theme) do t
-        uri = logo_uri(t)
-        uri === nothing ? DOM.div(icon(:wave), DOM.span(app.title); class = "wordmark") :
-                          DOM.img(; src = uri, alt = t.label, class = "logo")
-    end
     return DOM.div(
-        DOM.div(logo; class = "logo-box"),
+        DOM.div(logo_view(app, theme); class = "logo-box"),
         DOM.div(DOM.div(app.title; class = "brand-title"),
                 DOM.div(app.subtitle; class = "brand-sub"); class = "brand"),
         nav...,
@@ -122,12 +153,13 @@ end
 
 """The `Bonito.App` of a `AtelierApp`, starting on page `start`."""
 function app_view(app::AtelierApp, start = first(app.pages).id; native = false)
-    return App(title = app.title) do session
+    return App(title = app.title) do session, request
+        layout = requested_layout(app, request)
         theme_id = Observable(first(app.themes).id)
         darkmode = Observable(false)
         variants = Dict((t.id, d) => d ? dark(t) : t for t in app.themes for d in (false, true))
         theme = map((id, d) -> variants[(id, d)], theme_id, darkmode)
-        ctx = ViewContext(Dict{Symbol, Any}(), Function[], Observable(page(app, start).id), theme, native)
+        ctx = ViewContext(Dict{Symbol, Any}(), Function[], Observable(page(app, start).id), theme, native, layout)
         current = ctx.goto
         content = map(current, theme) do id, _
             foreach(f -> f(), ctx.cleanup)
@@ -156,27 +188,119 @@ function app_view(app::AtelierApp, start = first(app.pages).id; native = false)
         toggle = !app.dark_mode ? DOM.span() :
             DOM.button(map(d -> d ? icon(:sun) : icon(:moon), darkmode); class = "mode-toggle",
                        title = "Light / dark", onclick = js"event => $(darkmode).notify(!$(darkmode).value)")
-        switcher = DOM.div(length(app.themes) < 2 ? DOM.span() :
-                               DOM.span(DOM.span("Theme"), segmented(theme_id, [t.id => t.label for t in app.themes]);
-                                        class = "theme-switch"),
-                           toggle; class = "row")
-        extra = app.header === nothing ? DOM.span() : app.header(session, ctx)
-        header = DOM.div(
-            DOM.div(DOM.div(map(p -> p.group, pg), DOM.span("/"), map(p -> p.title, pg); class = "crumbs"),
-                    DOM.h1(map(p -> p.title, pg)),
-                    DOM.p(map(p -> p.lede, pg); class = "lede"); class = "titles"),
-            extra, switcher; class = "header")
-        statusbar = DOM.div(DOM.span("Backend: Julia $(Base.VERSION)"), DOM.span(map(p -> p.title, pg)),
-                            DOM.span(app.version; class = "right"); class = "statusbar")
+        # The bar layouts have little room: theme and layout become drop-downs there.
+        compact = layout in (:topnav, :menubar)
+        themes_el = length(app.themes) < 2 ? DOM.span() :
+            compact ? select(session, theme_id, [t.id => t.label for t in app.themes]; class = "input compact-select themes") :
+                      DOM.span(DOM.span("Theme"), segmented(theme_id, [t.id => t.label for t in app.themes]);
+                               class = "theme-switch themes")
+        switcher = DOM.div(themes_el, layout_buttons(app, layout, compact), toggle; class = "row switcher")
+        parts = (
+            content = DOM.div(content; class = "content"),
+            switcher,
+            extra = app.header === nothing ? DOM.span() : app.header(session, ctx),
+            menus = app.menus === nothing ? Any[] : collect(Any, app.menus(session, ctx)),
+            toolbar = app.toolbar === nothing ? nothing : app.toolbar(session, ctx),     # may return nothing
+            titles = DOM.div(DOM.div(map(p -> p.group, pg), DOM.span("/"), map(p -> p.title, pg); class = "crumbs"),
+                             DOM.h1(map(p -> p.title, pg)),
+                             DOM.p(map(p -> p.lede, pg); class = "lede"); class = "titles"),
+            # In the sidebar layout the status sits in the sidebar foot; the other layouts show it here.
+            statusbar = DOM.div(layout == :sidebar || isempty(app.status) ? DOM.span("Backend: Julia $(Base.VERSION)") :
+                                    DOM.span(DOM.span(; class = "dot"), app.status),
+                                DOM.span(map(p -> p.title, pg)),
+                                DOM.span(app.version; class = "right"); class = "statusbar"),
+            current, theme, pg)
         css = join((font_face_css(t) for t in app.themes), "\n") * "\n" *
               css_root(first(app.themes)) * "\n" * KIT_CSS * "\n" * app.css
-        return DOM.div(
-            DOM.style(css),
-            DOM.div(sidebar(app, current, theme),
-                    DOM.div(header, DOM.div(content; class = "content"); class = "main"),
-                    statusbar; class = "app"))
+        return DOM.div(DOM.style(css), frame(Val(layout), app, parts))
     end
 end
+
+"""Layout from `?layout=…` when the app allows switching, otherwise the app's own."""
+function requested_layout(app::AtelierApp, request)
+    app.layout_switch && request !== nothing || return app.layout
+    q = try
+        Bonito.HTTP.URIs.queryparams(Bonito.HTTP.URI(request.target))
+    catch
+        Dict{String, String}()
+    end
+    l = Symbol(get(q, "layout", string(app.layout)))
+    return l in LAYOUTS ? l : app.layout
+end
+
+function layout_buttons(app::AtelierApp, layout, compact = false)
+    app.layout_switch || return DOM.span()
+    go = js"l => { const u = new URL(location.href); u.searchParams.set('layout', l); location.href = u.href; }"
+    if compact
+        opts = (DOM.option("Layout: $l"; value = string(l), selected = l == layout) for l in LAYOUTS)
+        return DOM.select(opts...; class = "input compact-select layouts", onchange = js"event => ($(go))(event.target.value)")
+    end
+    btns = (DOM.button(string(l); class = l == layout ? "active" : "", onclick = js"event => ($(go))($(string(l)))")
+            for l in LAYOUTS)
+    return DOM.span(DOM.span("Layout"), DOM.div(btns...; class = "seg"); class = "theme-switch layouts")
+end
+
+menus_row(parts) = isempty(parts.menus) ? DOM.span() : DOM.div(parts.menus...; class = "at-menus")
+toolbar_row(parts) = parts.toolbar === nothing ? DOM.span() : DOM.div(parts.toolbar; class = "at-apptoolbar")
+
+function frame(::Val{:sidebar}, app, parts)
+    header = DOM.div(parts.titles, menus_row(parts), parts.extra, parts.switcher; class = "header")
+    return DOM.div(sidebar(app, parts.current, parts.theme),
+                   DOM.div(header, toolbar_row(parts), parts.content; class = "main"),
+                   parts.statusbar; class = "app layout-sidebar")
+end
+
+function frame(::Val{:topnav}, app, parts)
+    links = (DOM.div(DOM.span(p.title);
+                     class = map(c -> c == p.id ? "tn-item active" : "tn-item", parts.current),
+                     onclick = js"event => $(parts.current).notify($(p.id))") for p in app.pages)
+    bar = DOM.div(DOM.div(logo_view(app, parts.theme); class = "tn-logo"), DOM.nav(links...; class = "tn-links"),
+                  DOM.span(; class = "grow"), parts.switcher; class = "topnav")
+    # Menus and header content go into the title row: the bar is reserved for the page links.
+    head = DOM.div(parts.titles, menus_row(parts), parts.extra; class = "header compact")
+    return DOM.div(bar, DOM.div(head, toolbar_row(parts), parts.content; class = "main"), parts.statusbar;
+                   class = "app layout-topnav")
+end
+
+function frame(::Val{:menubar}, app, parts)
+    # "View" lists the pages and goes before the last menu (usually Help), as in desktop programs.
+    menus = copy(parts.menus)
+    if length(app.pages) > 1
+        view_menu = menu("View", [p.title => (() -> parts.current[] = p.id) for p in app.pages])
+        insert!(menus, length(menus) >= 2 ? length(menus) : length(menus) + 1, view_menu)
+    end
+    bar = DOM.div(DOM.span(app.title; class = "mb-title"), menus...,
+                  DOM.span(; class = "grow"), parts.extra, parts.switcher; class = "menubar")
+    tabsrow = length(app.pages) < 2 ? DOM.span() :
+        DOM.div((DOM.button(icon(p.icon), p.title; class = map(c -> c == p.id ? "mb-tab active" : "mb-tab", parts.current),
+                            onclick = js"event => $(parts.current).notify($(p.id))") for p in app.pages)...;
+                class = "mb-tabs")
+    return DOM.div(bar, toolbar_row(parts), tabsrow, DOM.div(parts.content; class = "main"), parts.statusbar;
+                   class = "app layout-menubar")
+end
+
+function frame(::Val{:single}, app, parts)
+    head = DOM.div(DOM.div(DOM.div(logo_view(app, parts.theme); class = "tn-logo"),
+                           DOM.div(DOM.h1(app.title), DOM.p(isempty(app.subtitle) ? first(app.pages).lede : app.subtitle;
+                                                          class = "lede"); class = "titles");
+                           class = "row", style = "gap: 20px; flex: 1; min-width: 0"),
+                   menus_row(parts), parts.extra, parts.switcher; class = "header compact")
+    return DOM.div(head, toolbar_row(parts), DOM.div(parts.content; class = "main"), parts.statusbar;
+                   class = "app layout-single")
+end
+
+"""
+    atelier_style(theme = theme_neutral())
+
+Styles of Atelier (fonts, theme variables, widget CSS) as a `<style>` element. Put it into any
+Bonito app to use Atelier widgets without the app shell:
+
+    App() do session
+        DOM.div(atelier_style(theme_uzl()), panel("Gain", body(knob(Observable(0.5)))))
+    end
+"""
+atelier_style(theme::AtelierTheme = theme_neutral()) =
+    DOM.style(font_face_css(theme) * "\n" * css_root(theme) * "\n" * KIT_CSS)
 
 """
 Server with the app at `/` and each page directly at `/<id>`. `native = true` tells the pages

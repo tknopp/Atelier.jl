@@ -82,6 +82,37 @@ using Atelier: Observable, TOKENS, logo_uri, font_face_css, DOM, Bonito
         @test occursin("3 bytes", sprint(show, f))
     end
 
+    @testset "layouts" begin
+        simple(session, ctx) = panel("P", body(DOM.p("layout $(ctx.layout)")))
+        pages = [AtelierPage("a", "G", "A", "First.", :grid, simple), AtelierPage("b", "G", "B", "Second.", :file, simple)]
+        menus(session, ctx) = [menu("File", ["Quit" => () -> nothing])]
+        toolbar(session, ctx) = ctx.layout == :menubar ? row(button("Run", Observable(false))) : nothing
+        @test_throws ArgumentError AtelierApp(pages; title = "T", layout = :ribbon)
+        for layout in Atelier.LAYOUTS
+            app = AtelierApp(layout == :single ? pages[1] : pages; title = "T", layout, menus, toolbar,
+                             status = "Connected")
+            @test with_layout(app, :sidebar).layout == :sidebar
+            server = serve(app; port = Atelier.free_port())
+            try
+                body = String(HTTP.get(Bonito.online_url(server, "/")).body)
+                @test occursin("layout-$layout", body)
+                @test occursin("layout $layout", body)
+                @test !occursin("This view failed to load", body)
+            finally
+                close(server)
+            end
+        end
+        switching = AtelierApp(pages; title = "T", layout_switch = true)
+        server = serve(switching; port = Atelier.free_port())
+        try
+            @test occursin("layout-menubar", String(HTTP.get(Bonito.online_url(server, "/?layout=menubar")).body))
+            @test occursin("layout-sidebar", String(HTTP.get(Bonito.online_url(server, "/?layout=nonsense")).body))
+        finally
+            close(server)
+        end
+        @test occursin("--primary", sprint(show, atelier_style(theme_uzl())))
+    end
+
     @testset "pages render" begin
         function all_widgets(session, ctx)
             P = palette(ctx)

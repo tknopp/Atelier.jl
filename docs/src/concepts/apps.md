@@ -2,7 +2,7 @@
 
 ```
 AtelierApp                      one application
-├── title, subtitle, themes, css, status, header
+├── title, subtitle, layout, themes, css, status, header, menus, toolbar
 └── pages::Vector{AtelierPage}
         AtelierPage(id, group, title, lede, icon, build)
                                 └─ build(session, ctx) -> DOM
@@ -15,6 +15,42 @@ AtelierApp                      one application
 bar. Each page is also reachable directly at `/<id>`.
 
 ![A page in the shell](../assets/screens/gallery-data.jpg)
+
+## Layouts
+
+The frame is chosen with `layout`; pages, themes and widgets stay the same.
+
+```julia
+AtelierApp(pages; title = "My Lab", layout = :menubar,
+           menus   = (session, ctx) -> [menu("File", ["Open …" => open_file, "Save" => (save, "Mod+S")]),
+                                        menu("Help", ["About" => about])],
+           toolbar = (session, ctx) -> row(button("Run", run; ic = :play), button("Stop", stop; ic = :pause)))
+```
+
+| `:sidebar` | `:topnav` |
+|:---:|:---:|
+| ![](../assets/screens/layout-sidebar.jpg) | ![](../assets/screens/layout-topnav.jpg) |
+| **`:menubar`** | **`:single`** |
+| ![](../assets/screens/layout-menubar.jpg) | ![](../assets/screens/layout-single.jpg) |
+
+- `:sidebar`: navigation column on the left, for instrument software with many views.
+- `:topnav`: navigation bar at the top, as on a web site; menus sit in the title row.
+- `:menubar`: the classic desktop program with menu bar, toolbar and page tabs. A *View* menu
+  listing the pages is added before the last menu (usually *Help*).
+- `:single`: one page without navigation, for tools and dashboards.
+
+`ctx.layout` tells a page or the toolbar which frame it is in; `with_layout(app, :topnav)` gives
+the same app in another frame. For demos, `layout_switch = true` adds buttons that reload the app
+in another layout (`?layout=menubar` in the URL).
+
+Without any frame, `atelier_style(theme)` brings the Atelier styles into an arbitrary Bonito app,
+so that the widgets can be used on their own:
+
+```julia
+App() do session
+    DOM.div(atelier_style(theme_uzl()), panel("Gain", body(knob(Observable(0.5)))))
+end
+```
 
 ## Building a page
 
@@ -33,6 +69,7 @@ friends from Bonito. It runs again when the theme changes, so that plots pick up
 | `ctx.goto` | `Observable` with the id of the shown page; set it to hand over to another page |
 | `ctx.cleanup` | functions run when the page is left |
 | `ctx.native` | `true` in a native window, `false` in a browser |
+| `ctx.layout` | the frame: `:sidebar`, `:topnav`, `:menubar` or `:single` |
 
 State created inside `build` is fresh every time the page is shown. Keep anything that should
 persist in the store:

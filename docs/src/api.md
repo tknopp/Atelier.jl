@@ -8,6 +8,9 @@ Atelier
 
 ```@docs
 AtelierApp
+Atelier.LAYOUTS
+with_layout
+atelier_style
 AtelierPage
 ViewContext
 serve

@@ -15,25 +15,33 @@ page.on('console', m => { if (m.type() === 'error' && !/404 \(Not Found\)/.test(
 page.on('pageerror', e => errors.push('pageerror: ' + e.message.slice(0, 200)));
 
 await page.goto(url);
-await page.waitForSelector('.nav-item');
+await page.waitForSelector('.nav-item, .tn-item, .mb-tab, .layout-single');
 await page.waitForTimeout(settle);
-const pages = (await page.locator('.nav-item').allInnerTexts()).map(s => s.trim());
-const themeButtons = page.locator('.theme-switch button');
-const themes = (await themeButtons.count()) ? (await themeButtons.allInnerTexts()).map(s => s.trim()) : [null];
+const NAV = '.nav-item, .tn-item, .mb-tab';
+const pages = (await page.locator(NAV).allInnerTexts()).map(s => s.trim());
+if (pages.length === 0) pages.push(null);       // single-page layout
+// Themes are segmented buttons (.themes button) or, in the bar layouts, a drop-down (select.themes).
+const themeButtons = page.locator('.themes button');
+const themeSelect = page.locator('select.themes');
+let themes = [null];
+if (await themeButtons.count()) themes = (await themeButtons.allInnerTexts()).map(s => s.trim());
+else if (await themeSelect.count()) themes = await themeSelect.locator('option').evaluateAll(os => os.map(o => o.value));
+const pickTheme = async t => (await themeButtons.count()) ? themeButtons.filter({ hasText: t }).first().click()
+                                                         : themeSelect.selectOption(t);
 const hasToggle = (await page.locator('.mode-toggle').count()) > 0;
 
 let failures = 0;
 for (const theme of themes) {
-  if (theme) { await themeButtons.filter({ hasText: theme }).first().click(); await page.waitForTimeout(500); }
+  if (theme) { await pickTheme(theme); await page.waitForTimeout(500); }
   for (const mode of hasToggle ? ['light', 'dark'] : ['light']) {
     for (const name of pages) {
       errors = [];
-      await page.locator('.nav-item', { hasText: name }).first().click();
+      if (name) await page.locator(NAV).filter({ hasText: name }).first().click();
       await page.waitForTimeout(settle);
       const broken = await page.getByText('This view failed to load').count();
       const ok = errors.length === 0 && broken === 0;
       failures += ok ? 0 : 1;
-      console.log(`${ok ? 'ok  ' : 'FAIL'} ${(theme ?? '-').padEnd(8)} ${mode.padEnd(5)} ${name}` +
+      console.log(`${ok ? 'ok  ' : 'FAIL'} ${(theme ?? '-').padEnd(8)} ${mode.padEnd(5)} ${name ?? '(single page)'}` +
                   (ok ? '' : `\n     ${broken ? 'view failed to load; ' : ''}${errors.join('\n     ')}`));
     }
     if (hasToggle) { await page.locator('.mode-toggle').click(); await page.waitForTimeout(500); }

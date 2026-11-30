@@ -1,6 +1,6 @@
 #!/bin/bash
 # Browser test of the widget gallery: starts it on a free port, clicks through all pages in all
-# themes (navigate.mjs) and stops it again. Needs Google Chrome and Node.js.
+# themes and all layouts (navigate.mjs) and stops it again. Needs Google Chrome and Node.js.
 #
 #     Atelier/test/browser/run.sh            # HEADED=1 to watch
 set -euo pipefail
@@ -16,4 +16,7 @@ until curl -s -o /dev/null "http://127.0.0.1:$PORT/"; do
     kill -0 $SERVER 2>/dev/null || { echo "server failed, see $HERE/server.log"; exit 1; }
     sleep 1
 done
-node "$HERE/navigate.mjs" "http://127.0.0.1:$PORT/"
+for layout in sidebar topnav menubar single; do
+    echo "== layout $layout"
+    node "$HERE/navigate.mjs" "http://127.0.0.1:$PORT/?layout=$layout"
+done

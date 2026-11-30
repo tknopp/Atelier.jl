@@ -13,7 +13,7 @@ const page = await (await browser.newContext({ viewport: { width: 1280, height: 
 const wait = ms => page.waitForTimeout(ms);
 const shot = async name => { await page.screenshot({ path: path.join(out, name + '.jpg'), type: 'jpeg', quality: 85 }); console.log(name); };
 const go = async name => { await page.locator('.nav-item', { hasText: name }).first().click(); await wait(2500); };
-const theme = async name => { await page.locator('.theme-switch button', { hasText: name }).click(); await wait(2500); };
+const theme = async name => { await page.locator('.themes button', { hasText: name }).click(); await wait(2500); };
 
 await page.goto(url); await page.waitForSelector('.nav-item'); await wait(3000);
 const pages = (await page.locator('.nav-item').allInnerTexts()).map(s => s.trim());
@@ -29,7 +29,7 @@ await shot('containers-modal');
 await page.keyboard.press('Escape'); await wait(400);
 
 await go('Front panel'); await wait(2500);
-for (const t of await page.locator('.theme-switch button').allInnerTexts()) {
+for (const t of await page.locator('.themes button').allInnerTexts()) {
   await theme(t.trim()); await wait(1500);
   await shot('theme-' + t.trim().toLowerCase());
 }
@@ -37,4 +37,10 @@ await theme('Neutral');
 await page.locator('.mode-toggle').click(); await wait(3500);
 await shot('theme-neutral-dark');
 await page.locator('.mode-toggle').click(); await wait(1000);
+
+// the same app in every layout (the gallery allows ?layout=…)
+for (const [layout, path] of [['sidebar', 'data'], ['topnav', 'data'], ['menubar', 'data'], ['single', '']]) {
+  await page.goto(new URL(path + '?layout=' + layout, url).href); await wait(4000);
+  await shot('layout-' + layout);
+}
 await browser.close();

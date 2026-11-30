@@ -298,6 +298,6 @@ end
 Makie figure that follows the width of its container and the given CSS `height`, so views
 adapt to the window size.
 """
-figbox(fig; height = "calc(100vh - 250px)", minheight = "360px") =
+figbox(fig; height = "calc(100vh - var(--chrome-h) - 106px)", minheight = "360px") =
     DOM.div(WGLMakie.WithConfig(fig; resize_to = :parent);
             style = "width: 100%; height: $height; min-height: $minheight; position: relative;")

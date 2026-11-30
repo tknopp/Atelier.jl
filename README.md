@@ -56,7 +56,7 @@ native toolkit with hundreds of widgets.
 
 | Part | Contents |
 |---|---|
-| Shell | `AtelierApp`, `AtelierPage`: sidebar with grouped pages, header, status bar, one route per page, theme switcher, native window |
+| Shell | `AtelierApp`, `AtelierPage` in four layouts (`:sidebar`, `:topnav`, `:menubar` with menus and toolbar, `:single`), one route per page, theme switcher, native window; `atelier_style` for widgets without a shell |
 | Themes | `AtelierTheme`: semantic color tokens for CSS and Makie, fonts, logo; `theme_neutral()`, `theme_uzl()`, `theme_tuhh()`, `dark(theme)` |
 | Inputs | `slider`, `range_slider`, `numberinput`, `select`, `segmented`, `radio`, `checkbox`, `switch`, `textinput`, `button`; all with `disabled` |
 | Forms | `field(…; error)`, `validation`, `allvalid`, `disable` |

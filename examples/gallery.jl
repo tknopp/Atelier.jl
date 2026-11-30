@@ -2,9 +2,12 @@
 #
 #     julia --project=examples examples/gallery.jl            # native window
 #     julia --project=examples examples/gallery.jl --browser  # http://127.0.0.1:8080
+#
+# The header has a layout switch; http://127.0.0.1:8080/?layout=menubar opens a layout directly.
 
 using Atelier, WGLMakie
 using Atelier: DOM, Observable
+using Atelier.Bonito: evaljs, @js_str
 using Random: MersenneTwister
 
 """
@@ -314,6 +317,27 @@ function plots(session, ctx)
              for c in T.series[1:4])...))); minwidth = 340)
 end
 
+function gallery_menus(session, ctx)
+    go(id) = () -> (ctx.goto[] = id)
+    docs() = evaljs(session, js"window.open('https://tknopp.github.io/Atelier.jl/dev/', '_blank')")
+    return [menu("File", ["Open …" => go("desktop"), "Save CSV …" => (go("desktop"), "Mod+S")]),
+            menu("Instruments", ["Front panel" => go("instruments"), "Procedures" => go("procedures")]),
+            menu("Help", ["Documentation" => docs])]
+end
+
+"""Toolbar of the menu-bar layout; the other layouts have their navigation elsewhere."""
+function gallery_toolbar(session, ctx)
+    ctx.layout == :menubar || return nothing
+    running = get!(() -> Observable(true), ctx.store, :gallery_running)
+    run, stop, open = Observable(false), Observable(false), Observable(false)
+    on(_ -> running[] = true, run); on(_ -> running[] = false, stop); on(_ -> ctx.goto[] = "desktop", open)
+    return row(button("Run", run; ic = :play, disabled = running),
+               button("Stop", stop; ic = :pause, disabled = map(!, running)),
+               DOM.span(; style = "width: 1px; height: 22px; background: var(--border); margin: 0 6px"),
+               button("Open …", open; ic = :upload),
+               DOM.span(; class = "grow"), lamp(map(r -> r ? "ok" : "off", running), "Simulation running"); gap = 6)
+end
+
 const GALLERY = AtelierApp([
         AtelierPage("inputs", "Widgets", "Inputs", "Numbers, choices, toggles and text, all bound to Observables.", :grid, inputs),
         AtelierPage("instruments", "Instruments", "Front panel", "Knobs, gauges, lamps, readouts, level meters and an oscilloscope on a live signal.", :gauge, instruments),
@@ -324,7 +348,8 @@ const GALLERY = AtelierApp([
         AtelierPage("containers", "Widgets", "Containers", "Tabs, dialogs, notifications and tooltips.", :steps, containers),
         AtelierPage("plots", "Graphics", "Plots", "Makie figures and light-weight graphics follow the theme.", :wave, plots)];
     title = "Atelier", subtitle = "Widget gallery", themes = [theme_neutral(), theme_uzl(), theme_tuhh()],
-    version = "Atelier v$(pkgversion(Atelier))")
+    version = "Atelier v$(pkgversion(Atelier))", status = "Simulation", layout_switch = true,
+    menus = gallery_menus, toolbar = gallery_toolbar)
 
 if abspath(PROGRAM_FILE) == @__FILE__
     if "--browser" in ARGS
