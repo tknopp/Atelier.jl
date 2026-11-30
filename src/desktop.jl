@@ -243,6 +243,7 @@ function keymap(session, bindings::Pair...)
         const handler = e => {
             if (!document.getElementById(id)) { if (seen) document.removeEventListener('keydown', handler); return; }
             seen = true;
+            if (document.getElementById(id).closest('.at-page-hidden')) return;
             const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable;
             for (let i = 0; i < parsed.length; i++) {
                 const { key, m } = parsed[i];

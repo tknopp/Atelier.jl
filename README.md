@@ -66,7 +66,7 @@ native toolkit with hundreds of widgets.
 | Instruments | `knob`, `gauge`, `lamp`, `readout`, `levelmeter`, `scope` (oscilloscope with time base, V/div, trigger, Vpp/RMS/frequency), `wizard` with `WizardStep`s, `sortablelist` |
 | Desktop | `openbutton`, `savebutton` (system dialogs in a window, upload/download in a browser), `pick_file(s)`, `pick_folder`, `pick_save_path`, `send_download`, `keymap`, `menu`, `copy_to_clipboard` |
 | Graphics without WebGL | `sparkline_uri`, `bmp_datauri`, `svg_datauri` |
-| Plumbing | `live_loop` (stops when the page is left), `detached`, `logerrors` |
+| Plumbing | `live_loop` (pauses while its page is hidden), `detached`, `logerrors` |
 
 ## The widget contract
 
@@ -145,8 +145,8 @@ and a download. The dialog functions block, so call them from a task (`detached`
 
 A theme is a set of semantic tokens (`primary`, `accent`, `warn`, `viewer_bg`, … — see
 `Atelier.TOKENS`) that become CSS variables and drive `makie_theme(t)` / `viewer_theme(t)`.
-Switching rebuilds the current page so plots follow; state that must survive belongs in
-`ctx.store`. Logos are never part of the package: `with_logo(theme_uzl(), "logo.png")`.
+Switching rebuilds a page the next time it is shown, so plots follow; state that must survive
+belongs in `ctx.store`. Logos are never part of the package: `with_logo(theme_uzl(), "logo.png")`.
 
 **Dark mode** comes for free: `dark(theme)` derives a dark variant from any theme's tokens, and
 apps show a light/dark toggle next to the theme switcher (`AtelierApp(…; dark_mode = false)`
@@ -187,8 +187,8 @@ test/browser/screenshots.sh                       # regenerates the screenshots 
 page in every theme, light and dark, failing on JavaScript errors; it catches problems that
 only show when content is inserted after the first page load. `node test/browser/navigate.mjs
 <url>` runs the same check against any Atelier app. `julia --project=examples
-test/browser/leak.jl` switches pages 40 times and checks that listeners, session objects,
-figures and memory stay constant.
+test/browser/leak.jl` rebuilds a page 40 times and checks that listeners, session objects,
+figures and memory stay constant, and that a kept page is built once and idle while hidden.
 
 ## Licenses
 

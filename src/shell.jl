@@ -4,8 +4,10 @@
 """
     AtelierPage(id, group, title, lede, icon, build)
 
-One view of a `AtelierApp`. `build(session, ctx::ViewContext)` returns its DOM; it runs again
-whenever the page is shown or the theme changes.
+One view of a `AtelierApp`. `build(session, ctx::ViewContext)` returns its DOM. It runs when
+the page is first shown; the page then stays in place while other pages are shown, with its
+figures, scroll state and inputs. It runs again after a theme change, and when the page was
+dropped to stay within `keep_pages`.
 """
 struct AtelierPage
     id::String
@@ -17,10 +19,12 @@ struct AtelierPage
 end
 
 """
-Per-window state handed to every page.
+State handed to a page. `store`, `goto`, `theme` and `layout` are shared by all pages of a window;
+`cleanup` and `active` belong to the page.
 
-- `store`: state that survives switching pages and themes (logs, selections, wizard progress)
-- `cleanup`: callbacks run when the current view is left (stops live loops)
+- `store`: state that survives rebuilding a page (logs, selections, wizard progress)
+- `cleanup`: callbacks run when the page is dropped (theme change, `keep_pages`, window closed)
+- `active`: true while the page is the one shown
 - `goto`: id of the page to show; pages may set it to hand over to another page
 - `theme`: active theme; read it while building (`palette(ctx)`, `makie_theme(ctx.theme[])`)
 - `native`: true in a native window (`run_window`), false in a browser; decides between system
@@ -34,6 +38,7 @@ struct ViewContext
     theme::Observable{AtelierTheme}
     native::Bool
     layout::Symbol
+    active::Observable{Bool}
 end
 
 """Color tokens of the active theme."""
@@ -88,7 +93,7 @@ function build_tracked(p::AtelierPage, session, ctx::ViewContext)
     return dom
 end
 
-"""Flag that turns false when the view is left; live loops poll it."""
+"""Flag that turns false when the page is dropped; background work of the page polls it."""
 function live_flag(ctx::ViewContext)
     alive = Ref(true)
     push!(ctx.cleanup, () -> alive[] = false)
@@ -97,7 +102,7 @@ end
 
 generating_output() = ccall(:jl_generating_output, Cint, ()) == 1
 
-"""Run `f()` every `dt` seconds while the view is shown and the window is open."""
+"""Run `f()` every `dt` seconds while the page is shown; it pauses while another page is shown."""
 function live_loop(f, session, ctx::ViewContext, dt)
     alive = live_flag(ctx)
     generating_output() && return alive          # no background tasks while precompiling
@@ -105,7 +110,7 @@ function live_loop(f, session, ctx::ViewContext, dt)
         Bonito.wait_for_ready(session; timeout = 60) == :success || return
         while alive[] && isopen(session)
             try
-                f()
+                ctx.active[] && f()
             catch e
                 @error "live update failed" exception = (e, catch_backtrace())
                 break
@@ -138,6 +143,8 @@ end
   above the page in the other layouts
 - `layout_switch`: show buttons that reload the app in another layout (`?layout=…` in the URL);
   meant for demos, page state is lost on the switch
+- `keep_pages`: how many visited pages stay in place; the one shown longest ago is dropped
+  beyond that. Each WebGL figure holds a browser context, and browsers allow about 16.
 """
 struct AtelierApp
     pages::Vector{AtelierPage}
@@ -153,6 +160,7 @@ struct AtelierApp
     menus::Union{Nothing, Function}
     toolbar::Union{Nothing, Function}
     layout_switch::Bool
+    keep_pages::Int
 end
 
 """Frames an `AtelierApp` can be shown in; see its `layout` keyword."""
@@ -160,17 +168,17 @@ const LAYOUTS = (:sidebar, :topnav, :menubar, :single)
 
 function AtelierApp(pages; title, subtitle = "", layout = :sidebar, themes = [theme_neutral()],
                     dark_mode = true, css = "", status = "", version = "", header = nothing,
-                    menus = nothing, toolbar = nothing, layout_switch = false)
+                    menus = nothing, toolbar = nothing, layout_switch = false, keep_pages = 6)
     layout in LAYOUTS || throw(ArgumentError("layout must be one of $(join(LAYOUTS, ", ")), got :$layout"))
     pages = pages isa AtelierPage ? [pages] : collect(AtelierPage, pages)
     return AtelierApp(pages, title, subtitle, collect(AtelierTheme, themes), dark_mode, css, status, version,
-                      header, layout, menus, toolbar, layout_switch)
+                      header, layout, menus, toolbar, layout_switch, max(1, keep_pages))
 end
 
 """Same app in another layout, e.g. `with_layout(app, :menubar)`."""
 with_layout(app::AtelierApp, layout::Symbol) =
     AtelierApp(app.pages; app.title, app.subtitle, layout, app.themes, app.dark_mode, app.css,
-               app.status, app.version, app.header, app.menus, app.toolbar, app.layout_switch)
+               app.status, app.version, app.header, app.menus, app.toolbar, app.layout_switch, app.keep_pages)
 
 page(app::AtelierApp, id) = app.pages[something(findfirst(p -> p.id == id, app.pages), 1)]
 
@@ -208,26 +216,18 @@ function app_view(app::AtelierApp, start = first(app.pages).id; native = false)
         darkmode = Observable(false)
         variants = Dict((t.id, d) => d ? dark(t) : t for t in app.themes for d in (false, true))
         theme = map((id, d) -> variants[(id, d)], theme_id, darkmode)
-        ctx = ViewContext(Dict{Symbol, Any}(), Function[], Observable(page(app, start).id), theme, native, layout)
+        # Context of the shell parts (header, menus, toolbar); pages get their own, see `pages_view`.
+        ctx = ViewContext(Dict{Symbol, Any}(), Function[], Observable(page(app, start).id), theme, native,
+                          layout, Observable(true))
         current = ctx.goto
-        content = map(current, theme) do id, _
-            foreach(f -> f(), ctx.cleanup)
-            empty!(ctx.cleanup)
-            p = page(app, id)
-            try
-                build_tracked(p, session, ctx)
-            catch e
-                @error "building page $id failed" exception = (e, catch_backtrace())
-                DOM.div(DOM.div("This view failed to load: $(sprint(showerror, e))"; class = "callout warn"))
-            end
-        end
+        content = pages_view(app, session, ctx)
         on(session.on_close) do _
             foreach(f -> f(), ctx.cleanup)
         end
         # Escape closes the topmost open modal, wherever the focus is.
         evaljs(session, js"""document.addEventListener('keydown', e => {
             if (e.key !== 'Escape') return;
-            const open = document.querySelectorAll('.at-backdrop.open');
+            const open = [...document.querySelectorAll('.at-backdrop.open')].filter(m => !m.closest('.at-page-hidden'));
             if (open.length) { e.preventDefault(); open[open.length - 1].querySelector('.at-x').click(); } })""")
         # Inline variables on <html> override the :root defaults of the first theme.
         onjs(session, map(t -> [[k, v] for (k, v) in css_vars(t)], theme),
@@ -246,7 +246,7 @@ function app_view(app::AtelierApp, start = first(app.pages).id; native = false)
                                class = "theme-switch themes")
         switcher = DOM.div(themes_el, layout_buttons(app, layout, compact), toggle; class = "row switcher")
         parts = (
-            content = DOM.div(content; class = "content"),
+            content,
             switcher,
             extra = app.header === nothing ? DOM.span() : app.header(session, ctx),
             menus = app.menus === nothing ? Any[] : collect(Any, app.menus(session, ctx)),
@@ -264,6 +264,62 @@ function app_view(app::AtelierApp, start = first(app.pages).id; native = false)
               css_root(first(app.themes)) * "\n" * KIT_CSS * "\n" * app.css
         return DOM.div(DOM.style(css), frame(Val(layout), app, parts))
     end
+end
+
+"""
+All pages of a window, each in its own slot. A page is built when it is first shown and then
+hidden instead of removed, so its figures and inputs stay as they are. Only the `keep_pages`
+pages shown most recently are kept, and a theme change rebuilds a page when it is shown next.
+"""
+function pages_view(app::AtelierApp, session, shell::ViewContext)
+    current, theme = shell.goto, shell.theme
+    slots = Dict(p.id => Observable{Any}(DOM.span()) for p in app.pages)
+    mounted = Dict{String, ViewContext}()
+    built_with = Dict{String, AtelierTheme}()
+    recent = String[]                                  # shown longest ago first
+
+    function drop!(id)
+        pctx = pop!(mounted, id)
+        foreach(f -> f(), pctx.cleanup)
+        empty!(pctx.cleanup)
+        filter!(!=(id), recent)
+        slots[id][] = DOM.span()
+    end
+    function show!(id)
+        t = theme[]
+        haskey(mounted, id) && built_with[id] !== t && drop!(id)
+        if !haskey(mounted, id)
+            pctx = ViewContext(shell.store, Function[], current, theme, shell.native, shell.layout, Observable(true))
+            mounted[id] = pctx
+            built_with[id] = t
+            slots[id][] = try
+                build_tracked(page(app, id), session, pctx)
+            catch e
+                @error "building page $id failed" exception = (e, catch_backtrace())
+                DOM.div(DOM.div("This view failed to load: $(sprint(showerror, e))"; class = "callout warn"))
+            end
+        end
+        for (k, c) in mounted
+            c.active[] == (k == id) || (c.active[] = k == id)
+        end
+        filter!(!=(id), recent)
+        push!(recent, id)
+        while length(recent) > app.keep_pages
+            drop!(first(recent))
+        end
+    end
+    show!(current[])
+    onany((id, _) -> show!(id), current, theme)
+    on(session.on_close) do _
+        foreach(drop!, collect(keys(mounted)))
+    end
+
+    pages = (DOM.div(slots[p.id]; class = map(c -> c == p.id ? "at-page" : "at-page at-page-hidden", current))
+             for p in app.pages)
+    el = DOM.div(pages...; class = "content")
+    # A newly shown page starts at the top; the scroll container is shared by all pages.
+    onjs(session, current, js"_ => { const m = $(el).closest('.main'); if (m) m.scrollTop = 0; }")
+    return el
 end
 
 """Layout from `?layout=…` when the app allows switching, otherwise the app's own."""

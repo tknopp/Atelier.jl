@@ -58,7 +58,10 @@ input, select, textarea, button { font-family: var(--font); }
 .header h1 { margin: 2px 0 0; font-size: 28px; line-height: 36px; font-weight: 600;
   color: var(--heading); }
 .lede { margin: 2px 0 0; font-size: 15px; color: var(--muted); max-width: 900px; }
-.content { padding: 24px 32px 32px; flex: 1; }
+.content { padding: 24px 32px 32px; flex: 1; position: relative; }
+/* Pages not shown keep their full size, so figures inside measure real dimensions. */
+.at-page-hidden { position: absolute; inset: 0; padding: inherit; box-sizing: border-box;
+  visibility: hidden; pointer-events: none; overflow: hidden; }
 /* Layouts */
 .cols { display: grid; gap: 24px; align-items: start; }
 .cols-side { grid-template-columns: 300px minmax(0, 1fr); }

@@ -64,15 +64,16 @@ friends from Bonito. It runs again when the theme changes, so that plots pick up
 
 | Field | Purpose |
 |---|---|
-| `ctx.store` | `Dict` for state that survives leaving the page and switching themes (logs, selections, wizard progress) |
+| `ctx.store` | `Dict` for state that survives rebuilding the page (logs, selections, wizard progress) |
 | `ctx.theme[]` | the active `AtelierTheme`; `palette(ctx)` gives its colors |
 | `ctx.goto` | `Observable` with the id of the shown page; set it to hand over to another page |
-| `ctx.cleanup` | functions run when the page is left |
+| `ctx.cleanup` | functions run when the page is dropped |
+| `ctx.active[]` | `true` while the page is the one shown |
 | `ctx.native` | `true` in a native window, `false` in a browser |
 | `ctx.layout` | the frame: `:sidebar`, `:topnav`, `:menubar` or `:single` |
 
-State created inside `build` is fresh every time the page is shown. Keep anything that should
-persist in the store:
+State created inside `build` lives as long as the page (see below). Keep anything that must
+survive a rebuild in the store:
 
 ```julia
 log = get!(() -> Observable(String[]), ctx.store, :log)
@@ -80,8 +81,19 @@ log = get!(() -> Observable(String[]), ctx.store, :log)
 
 ## Lifetime of a page
 
-A page lives from its build until another page (or another theme) replaces it. Atelier cleans
-up behind it, so that an application can switch views for days without growing:
+A page is built the first time it is shown. When another page is shown, it stays in place,
+hidden: figures keep their zoom and camera, inputs their values, scroll areas their position,
+and switching back costs nothing. A page is dropped and built again later
+
+- after a theme change, the next time it is shown, so plots take the new colors;
+- when more than `keep_pages` pages (default 6) have been visited: the one shown longest ago
+  goes. Every WebGL figure holds a browser context, and browsers allow about 16.
+
+Background work of a hidden page goes on: a measurement started on it keeps running.
+`live_loop` pauses while its page is hidden, so displays do not update for nobody.
+
+When a page is dropped, Atelier cleans up behind it, so that an application can switch views
+for days without growing:
 
 - listeners the build added to observables in `ctx.store` (and to `ctx.theme`, `ctx.goto`) are
   removed again; `map` links whose result is itself kept in the store stay;
@@ -91,12 +103,13 @@ up behind it, so that an application can switch views for days without growing:
 
 Two rules keep it that way: show Makie figures through `figbox`, and register listeners on
 long-lived observables while building the page, not later from inside callbacks.
-`test/browser/leak.jl` checks this over 40 page switches.
+`test/browser/leak.jl` checks this over 40 rebuilds, and that a kept page is built once and
+idle while hidden.
 
 ## Live data
 
-`live_loop(f, session, ctx, dt)` calls `f()` every `dt` seconds while the page is shown and the
-window is open. Update Observables in it; widgets and plots follow.
+`live_loop(f, session, ctx, dt)` calls `f()` every `dt` seconds while the page is shown; it
+pauses while another page is shown and ends when the page is dropped or the window closes. Update Observables in it; widgets and plots follow.
 
 ```julia
 temp = Observable(24.0)

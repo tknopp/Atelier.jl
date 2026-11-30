@@ -16,4 +16,8 @@ for (const [i, n] of rest.map(Number).entries()) {
   fs.writeFileSync(path.join(dir, `batch-${i}.done`), '');
   while (!fs.existsSync(path.join(dir, `batch-${i}.go`))) await p.waitForTimeout(200);
 }
+// End on the light page, so the test can check that the hidden heavy page is idle.
+await p.locator('.nav-item', { hasText: 'Light' }).click();
+fs.writeFileSync(path.join(dir, 'light.done'), '');
+while (!fs.existsSync(path.join(dir, 'light.go'))) await p.waitForTimeout(200);
 await b.close();
