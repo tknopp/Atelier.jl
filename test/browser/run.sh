@@ -1,8 +1,12 @@
 #!/bin/bash
-# Browser test of the widget gallery: starts it on a free port, clicks through all pages in all
-# themes and all layouts (navigate.mjs) and stops it again. Needs Google Chrome and Node.js.
+# Browser test of the widget gallery: starts it on a free port, clicks through the pages
+# (navigate.mjs) and stops it again. Needs Google Chrome and Node.js.
 #
-#     Atelier/test/browser/run.sh            # HEADED=1 to watch
+#     test/browser/run.sh          # quick: all pages once, every theme and dark mode once, the
+#                                  # other layouts on their first page (about 1.5 minutes)
+#     test/browser/run.sh --full   # every page in every theme, light and dark, in all layouts
+#
+# HEADED=1 shows the browser.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PKG="$(cd "$HERE/../.." && pwd)"
@@ -16,7 +20,16 @@ until curl -s -o /dev/null "http://127.0.0.1:$PORT/"; do
     kill -0 $SERVER 2>/dev/null || { echo "server failed, see $HERE/server.log"; exit 1; }
     sleep 1
 done
-for layout in sidebar topnav menubar single; do
-    echo "== layout $layout"
-    node "$HERE/navigate.mjs" "http://127.0.0.1:$PORT/?layout=$layout"
-done
+if [ "${1:-}" = "--full" ]; then
+    for layout in sidebar topnav menubar single; do
+        echo "== layout $layout"
+        node "$HERE/navigate.mjs" "http://127.0.0.1:$PORT/?layout=$layout"
+    done
+else
+    echo "== layout sidebar"
+    QUICK=1 node "$HERE/navigate.mjs" "http://127.0.0.1:$PORT/?layout=sidebar"
+    for layout in topnav menubar single; do
+        echo "== layout $layout"
+        QUICK=1 FIRST_PAGE_ONLY=1 node "$HERE/navigate.mjs" "http://127.0.0.1:$PORT/?layout=$layout"
+    done
+fi
