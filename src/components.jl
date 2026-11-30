@@ -169,6 +169,21 @@ kv(pairs) = DOM.dl((x for (k, v) in pairs for x in (DOM.dt(k), DOM.dd(v)))...; c
 """Small status label; `kind` is `"ok"`, `"warn"`, `"err"`, `"info"` or `"neutral"`."""
 chip(text, kind = "neutral") = DOM.span(text; class = "chip $kind")
 
+# --- rendering with the right session ----------------------------------------------------
+#
+# Bonito renders each page in a sub-session and closes it when the page is replaced; whatever
+# a page registers with that sub-session (observables sent to the browser, `onjs` handlers) is
+# released then. Registering with the session passed to the page instead would tie it to the
+# window and keep it for good. Widgets that need a session therefore connect while they are
+# rendered, with the session that renders them.
+
+"""Node whose content is built when it is rendered, with the rendering session."""
+struct OnRender
+    build::Function                       # session -> DOM
+end
+
+Bonito.jsrender(session::Bonito.Session, x::OnRender) = Bonito.jsrender(session, x.build(session))
+
 # --- inputs ----------------------------------------------------------------------------
 #
 # Contract for every input widget: the value lives in an Observable passed in by the caller;
@@ -216,11 +231,13 @@ end
 Range input bound both ways to `value`.
 """
 function slider(session, value::Observable{<:Integer}, range; disabled = false)
-    el = DOM.input(; type = "range", min = first(range), max = last(range), step = step(range),
-                   value = value[],
-                   oninput = js"event => $(value).notify(parseInt(event.target.value))")
-    onjs(session, value, js"v => { const e = $(el); if (e && +e.value !== v) e.value = v; }")
-    return disable(el, disabled)
+    return OnRender() do s
+        el = DOM.input(; type = "range", min = first(range), max = last(range), step = step(range),
+                       value = value[],
+                       oninput = js"event => $(value).notify(parseInt(event.target.value))")
+        onjs(s, value, js"v => { const e = $(el); if (e && +e.value !== v) e.value = v; }")
+        disable(el, disabled)
+    end
 end
 
 """
@@ -239,9 +256,11 @@ function range_slider(session, lo::Observable{Int}, hi::Observable{Int}, range; 
     in_hi = DOM.input(; type = "range", min = a, max = b, step = step(range), value = hi[],
         oninput = js"""event => { const v = parseInt(event.target.value);
             const l = $(lo).value; if (v < l) { event.target.value = l; return; } $(hi).notify(v); }""")
-    onjs(session, lo, js"v => { const e = $(in_lo); if (e && +e.value !== v) e.value = v; }")
-    onjs(session, hi, js"v => { const e = $(in_hi); if (e && +e.value !== v) e.value = v; }")
-    return disable(DOM.div(DOM.div(; class = "track"), fill, in_lo, in_hi; class = "range2"), disabled)
+    return OnRender() do s
+        onjs(s, lo, js"v => { const e = $(in_lo); if (e && +e.value !== v) e.value = v; }")
+        onjs(s, hi, js"v => { const e = $(in_hi); if (e && +e.value !== v) e.value = v; }")
+        disable(DOM.div(DOM.div(; class = "track"), fill, in_lo, in_hi; class = "range2"), disabled)
+    end
 end
 
 function select(value::Observable{String}, options; class = "input", disabled = false)
@@ -257,9 +276,11 @@ Drop-down bound both ways: changes of `value` from Julia also select the option 
 """
 function select(session, value::Observable{String}, options; class = "input", disabled = false)
     opts = [DOM.option(label; value = v, selected = v == value[]) for (v, label) in options]
-    el = DOM.select(opts...; class, onchange = js"event => $(value).notify(event.target.value)")
-    onjs(session, value, js"v => { const e = $(el); if (e && e.value !== v) e.value = v; }")
-    return disable(el, disabled)
+    return OnRender() do s
+        el = DOM.select(opts...; class, onchange = js"event => $(value).notify(event.target.value)")
+        onjs(s, value, js"v => { const e = $(el); if (e && e.value !== v) e.value = v; }")
+        disable(el, disabled)
+    end
 end
 
 """
@@ -298,6 +319,16 @@ end
 Makie figure that follows the width of its container and the given CSS `height`, so views
 adapt to the window size.
 """
-figbox(fig; height = "calc(100vh - var(--chrome-h) - 106px)", minheight = "360px") =
-    DOM.div(WGLMakie.WithConfig(fig; resize_to = :parent);
-            style = "width: 100%; height: $height; min-height: $minheight; position: relative;")
+function figbox(fig; height = "calc(100vh - var(--chrome-h) - 106px)", minheight = "360px")
+    return OnRender() do s
+        # WGLMakie keeps polling a figure until its scene is closed, which it learns from the
+        # rendering session's `on_close`. Bonito removes WGLMakie's session-bound listener when
+        # it detaches the session of a replaced page, so the scene would stay open and the
+        # figure would be polled and kept forever. A plain listener survives the detach.
+        on(s.on_close) do closed
+            closed && (Makie.get_scene(fig).events.window_open[] = false)
+        end
+        DOM.div(WGLMakie.WithConfig(fig; resize_to = :parent);
+                style = "width: 100%; height: $height; min-height: $minheight; position: relative;")
+    end
+end

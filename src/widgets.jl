@@ -72,12 +72,14 @@ function numberinput(session, value::Observable{T}; min = -Inf, max = Inf, step 
                        if (event.key === 'ArrowUp') { event.preventDefault(); $(inc).notify(true); }
                        if (event.key === 'ArrowDown') { event.preventDefault(); $(dec).notify(true); } }""")
     shown = map(fmtv, value)
-    onjs(session, shown, js"s => { const e = $(el); if (e) e.value = s; }")
-    return disable(DOM.div(DOM.button("−"; class = "at-num-btn", onclick = js"event => $(dec).notify(true)"),
-                           el,
-                           isempty(unit) ? DOM.span() : DOM.span(unit; class = "at-num-unit"),
-                           DOM.button("+"; class = "at-num-btn", onclick = js"event => $(inc).notify(true)");
-                           class = "at-num"), disabled)
+    return OnRender() do s
+        onjs(s, shown, js"s => { const e = $(el); if (e) e.value = s; }")
+        disable(DOM.div(DOM.button("−"; class = "at-num-btn", onclick = js"event => $(dec).notify(true)"),
+                        el,
+                        isempty(unit) ? DOM.span() : DOM.span(unit; class = "at-num-unit"),
+                        DOM.button("+"; class = "at-num-btn", onclick = js"event => $(inc).notify(true)");
+                        class = "at-num"), disabled)
+    end
 end
 
 # --- containers --------------------------------------------------------------------------

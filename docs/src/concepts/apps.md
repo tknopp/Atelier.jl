@@ -78,6 +78,21 @@ persist in the store:
 log = get!(() -> Observable(String[]), ctx.store, :log)
 ```
 
+## Lifetime of a page
+
+A page lives from its build until another page (or another theme) replaces it. Atelier cleans
+up behind it, so that an application can switch views for days without growing:
+
+- listeners the build added to observables in `ctx.store` (and to `ctx.theme`, `ctx.goto`) are
+  removed again; `map` links whose result is itself kept in the store stay;
+- widgets connect to the browser through the session that renders them, which Bonito closes
+  with the page;
+- figures shown through `figbox` are closed, so WGLMakie stops updating them.
+
+Two rules keep it that way: show Makie figures through `figbox`, and register listeners on
+long-lived observables while building the page, not later from inside callbacks.
+`test/browser/leak.jl` checks this over 40 page switches.
+
 ## Live data
 
 `live_loop(f, session, ctx, dt)` calls `f()` every `dt` seconds while the page is shown and the

@@ -186,7 +186,9 @@ test/browser/screenshots.sh                       # regenerates the screenshots 
 `test/browser/run.sh` (needs Chrome and Node.js) starts the gallery and clicks through every
 page in every theme, light and dark, failing on JavaScript errors; it catches problems that
 only show when content is inserted after the first page load. `node test/browser/navigate.mjs
-<url>` runs the same check against any Atelier app.
+<url>` runs the same check against any Atelier app. `julia --project=examples
+test/browser/leak.jl` switches pages 40 times and checks that listeners, session objects,
+figures and memory stay constant.
 
 ## Licenses
 

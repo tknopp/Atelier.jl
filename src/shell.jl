@@ -39,6 +39,55 @@ end
 """Color tokens of the active theme."""
 palette(ctx::ViewContext) = ctx.theme[].palette
 
+# --- listeners of a page ------------------------------------------------------------------
+#
+# Observables in `ctx.store` (and `ctx.theme`, `ctx.goto`) outlive the page. Every `on` or `map`
+# a page builds on them adds a listener whose closure holds on to that page: its DOM, its
+# figures, its data. Without removal each visit leaves a copy behind. The listeners a build
+# adds to these observables are therefore removed again when the page is left.
+
+"""Observables reachable from `x` (fields, elements, values), at most `depth` levels deep."""
+function reachable_observables!(acc::IdDict{Observable, Nothing}, x, depth = 4)
+    depth < 0 && return acc
+    if x isa Observable
+        haskey(acc, x) && return acc
+        acc[x] = nothing
+        reachable_observables!(acc, x[], depth - 1)
+    elseif x isa AbstractDict
+        foreach(v -> reachable_observables!(acc, v, depth - 1), values(x))
+    elseif x isa Union{AbstractArray, Tuple, NamedTuple}
+        eltype(x) <: Union{Number, AbstractString, Symbol, Char} && return acc
+        foreach(v -> reachable_observables!(acc, v, depth - 1), x)
+    elseif isstructtype(typeof(x)) && !(x isa Union{Module, Function, Type, AbstractString, Number, Symbol})
+        for f in fieldnames(typeof(x))
+            isdefined(x, f) && reachable_observables!(acc, getfield(x, f), depth - 1)
+        end
+    end
+    return acc
+end
+
+listener_set(o::Observable) = IdDict{Any, Nothing}(f => nothing for (_, f) in Observables.listeners(o))
+
+"""Build page `p` and register the removal of the listeners it adds to long-lived observables."""
+function build_tracked(p::AtelierPage, session, ctx::ViewContext)
+    lasting() = reachable_observables!(IdDict{Observable, Nothing}(), (ctx.store, ctx.theme, ctx.goto))
+    before = IdDict{Observable, IdDict{Any, Nothing}}(o => listener_set(o) for o in keys(lasting()))
+    dom = p.build(session, ctx)
+    now = lasting()                        # includes observables the build put into the store
+    added = Pair{Observable, Any}[]
+    for o in keys(now)
+        known = get(before, o, nothing)
+        for (_, f) in Observables.listeners(o)
+            known !== nothing && haskey(known, f) && continue
+            # `map` links between stored observables are part of the store, not of the page.
+            f isa Observables.MapCallback && haskey(now, f.result) && continue
+            push!(added, o => f)
+        end
+    end
+    push!(ctx.cleanup, () -> foreach(((o, f),) -> Observables.off(o, f), added))
+    return dom
+end
+
 """Flag that turns false when the view is left; live loops poll it."""
 function live_flag(ctx::ViewContext)
     alive = Ref(true)
@@ -166,7 +215,7 @@ function app_view(app::AtelierApp, start = first(app.pages).id; native = false)
             empty!(ctx.cleanup)
             p = page(app, id)
             try
-                p.build(session, ctx)
+                build_tracked(p, session, ctx)
             catch e
                 @error "building page $id failed" exception = (e, catch_backtrace())
                 DOM.div(DOM.div("This view failed to load: $(sprint(showerror, e))"; class = "callout warn"))

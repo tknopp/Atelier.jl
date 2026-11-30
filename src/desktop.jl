@@ -234,7 +234,7 @@ function keymap(session, bindings::Pair...)
         push!(targets, target)
     end
     on(logerrors(i -> (t = targets[i]; t isa Observable ? t[] = true : t())), fired)
-    evaljs(session, js"""(() => {
+    script = js"""(() => {
         const id = $(id), combos = $(combos);
         const mac = /Mac|iPhone|iPad/.test(navigator.platform);
         const parsed = combos.map(c => { const p = c.split('+'); const key = p.pop().toLowerCase();
@@ -254,8 +254,12 @@ function keymap(session, bindings::Pair...)
             }
         };
         document.addEventListener('keydown', handler);
-    })()""")
-    return DOM.span(; id, style = "display: none")
+    })()"""
+    # Registered with the rendering session, so the handler goes when the page is left.
+    return OnRender() do s
+        evaljs(s, script)
+        DOM.span(; id, style = "display: none")
+    end
 end
 
 # --- menus -------------------------------------------------------------------------------

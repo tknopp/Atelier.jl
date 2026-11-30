@@ -1,0 +1,62 @@
+# Memory test: switches 60 times between a heavy page (widgets on stored observables, a Makie
+# figure, an oscilloscope with a live loop) and a light page in one browser session, and checks
+# that nothing accumulates: listeners on stored observables, objects in the Bonito session,
+# figures of pages that were left, Julia heap.
+#
+#     julia --project=examples test/browser/leak.jl        (needs Chrome and Node.js)
+using Atelier, WGLMakie, Test
+using Atelier: DOM, Observable, Bonito
+const Observables = Bonito.Observables
+
+const SESSION = Ref{Any}(nothing)
+const STORE = Ref{Any}(nothing)
+const FIGS = WeakRef[]
+
+function heavy(session, ctx)
+    SESSION[] = session; STORE[] = ctx.store
+    k = get!(() -> Observable(3), ctx.store, :k)
+    rows = get!(() -> Observable([(x = i, y = string(i)) for i in 1:50]), ctx.store, :rows)
+    node = get!(() -> Observable("a"), ctx.store, :node)
+    on(v -> nothing, k)
+    fig = with_theme(makie_theme(ctx.theme[])) do
+        f = Figure(); lines(f[1, 1], map(k -> sin.(k .* (0:0.05:2π)), k)); f
+    end
+    push!(FIGS, WeakRef(fig))
+    buf = Observable(zeros(1000))
+    live_loop(() -> (buf[] = randn(1000)), session, ctx, 0.1)
+    return column(row(slider(session, k, 1:1:8), knob(k; min = 1, max = 8, step = 1),
+                      numberinput(session, k; min = 1, max = 8)),
+                  datatable(rows, [Column("X", r -> r.x), Column("Y", r -> r.y)]),
+                  tree([TreeNode("a", "A"; children = [TreeNode("b", "B")])], node),
+                  keymap(session, "Mod+K" => () -> nothing),
+                  figbox(fig; height = "300px"), scope(session, ctx, buf; fs = 1e5, height = "250px"))
+end
+
+app = AtelierApp([AtelierPage("heavy", "T", "Heavy", "", :grid, heavy),
+                  AtelierPage("light", "T", "Light", "", :file, (s, c) -> DOM.p("light"))]; title = "Leak test")
+
+function snapshot()
+    GC.gc(); GC.gc()
+    s, st = SESSION[], STORE[]
+    return (objects = length(s.session_objects),
+            listeners = sum(length(Observables.listeners(st[x])) for x in (:k, :rows, :node)),
+            figures = count(w -> w.value !== nothing, FIGS),
+            heap = Base.gc_live_bytes() / 2^20)
+end
+
+dir = mktempdir()
+port = Atelier.free_port()
+server = serve(app; port)
+driver = joinpath(@__DIR__, "leak_driver.mjs")
+proc = run(Cmd(`node $driver http://127.0.0.1:$port/ 10 30 $dir`; dir = @__DIR__); wait = false)
+waitfor(f) = (t = time(); while !isfile(joinpath(dir, f)); time() - t > 600 && error("driver timed out"); sleep(0.2); end)
+waitfor("batch-0.done"); a = snapshot(); touch(joinpath(dir, "batch-0.go"))
+waitfor("batch-1.done"); b = snapshot(); touch(joinpath(dir, "batch-1.go"))
+wait(proc); close(server)
+println("after 10 rounds: ", a, "\nafter 40 rounds: ", b)
+@testset "no accumulation over page switches" begin
+    @test b.objects == a.objects
+    @test b.listeners == a.listeners
+    @test b.figures <= 2                     # the shown page, plus one Bonito keeps for a render
+    @test b.heap - a.heap < 25               # MB over 30 further switches
+end
