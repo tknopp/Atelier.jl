@@ -162,6 +162,14 @@ hides it). Own CSS that sticks to the variables follows automatically.
   handler of a browser message.
 - Errors in callbacks triggered from the browser are dropped silently; wrap them in `logerrors`.
 
+## Tests
+
+`Pkg.test()` checks themes, helpers and that every widget renders. The browser test
+`test/browser/run.sh` (needs Chrome and Node.js) starts the gallery and clicks through every
+page in every theme, light and dark, failing on JavaScript errors; it catches problems that
+only show when content is inserted after the first page load. `node test/browser/navigate.mjs
+<url>` runs the same check against any Atelier app.
+
 ## Licenses
 
 Code: MIT. `assets/fonts/SourceSans3-*.otf`: Source Sans 3 by Adobe, SIL Open Font License 1.1
