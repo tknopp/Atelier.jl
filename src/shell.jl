@@ -462,6 +462,20 @@ function run_window(app::AtelierApp; size = (1440, 900))
     try
         win = Webview(size; title = app.title)
         navigate!(win, Bonito.online_url(server, "/"))
+        # End the event loop once the window is closed: on macOS it does not reliably return by
+        # itself when the last window closes.
+        @async begin
+            shown = false
+            while true
+                sleep(0.5)
+                vis = try Webviews.API.is_shown(win) catch; false end
+                vis && (shown = true; continue)
+                if shown
+                    terminate(win)
+                    break
+                end
+            end
+        end
         run(win)
     finally
         close(server)
