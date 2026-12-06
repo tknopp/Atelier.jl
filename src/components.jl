@@ -299,14 +299,14 @@ function range_slider(session, lo::Observable{Int}, hi::Observable{Int}, range; 
                    onpointerdown = js"""event => {
         const g = event.currentTarget, w = g.parentElement.getBoundingClientRect().width;
         const x0 = event.clientX, l0 = $(lo).value, h0 = $(hi).value;
-        g.setPointerCapture(event.pointerId); g.classList.add("dragging");
+        try { g.setPointerCapture(event.pointerId); } catch (_) {} g.classList.add("dragging");
         const move = e => {
             let d = Math.round((e.clientX - x0) / w * ($(b) - $(a)) / $(st)) * $(st);
             d = Math.max($(a) - l0, Math.min($(b) - h0, d));
             if (l0 + d !== $(lo).value) { if (d > 0) { $(hi).notify(h0 + d); $(lo).notify(l0 + d); }
                                           else { $(lo).notify(l0 + d); $(hi).notify(h0 + d); } }
         };
-        const up = e => { g.releasePointerCapture(e.pointerId); g.classList.remove("dragging");
+        const up = e => { try { g.releasePointerCapture(e.pointerId); } catch (_) {} g.classList.remove("dragging");
                           g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up); };
         g.addEventListener("pointermove", move); g.addEventListener("pointerup", up);
         event.preventDefault(); }""")
