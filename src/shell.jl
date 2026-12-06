@@ -143,6 +143,8 @@ end
   above the page in the other layouts
 - `layout_switch`: show buttons that reload the app in another layout (`?layout=…` in the URL);
   meant for demos, page state is lost on the switch
+- `log`: a [`LogBuffer`](@ref) (filled by [`capture_logs!`](@ref)); the status bar then shows the
+  warning and error counts, and a click opens the messages
 - `keep_pages`: how many visited pages stay in place; the one shown longest ago is dropped
   beyond that. Each WebGL figure holds a browser context, and browsers allow about 16.
 """
@@ -161,6 +163,7 @@ struct AtelierApp
     toolbar::Union{Nothing, Function}
     layout_switch::Bool
     keep_pages::Int
+    log::Union{Nothing, LogBuffer}
 end
 
 """Frames an `AtelierApp` can be shown in; see its `layout` keyword."""
@@ -168,17 +171,17 @@ const LAYOUTS = (:sidebar, :topnav, :menubar, :single)
 
 function AtelierApp(pages; title, subtitle = "", layout = :sidebar, themes = [theme_neutral()],
                     dark_mode = true, css = "", status = "", version = "", header = nothing,
-                    menus = nothing, toolbar = nothing, layout_switch = false, keep_pages = 6)
+                    menus = nothing, toolbar = nothing, layout_switch = false, keep_pages = 6, log = nothing)
     layout in LAYOUTS || throw(ArgumentError("layout must be one of $(join(LAYOUTS, ", ")), got :$layout"))
     pages = pages isa AtelierPage ? [pages] : collect(AtelierPage, pages)
     return AtelierApp(pages, title, subtitle, collect(AtelierTheme, themes), dark_mode, css, status, version,
-                      header, layout, menus, toolbar, layout_switch, max(1, keep_pages))
+                      header, layout, menus, toolbar, layout_switch, max(1, keep_pages), log)
 end
 
 """Same app in another layout, e.g. `with_layout(app, :menubar)`."""
 with_layout(app::AtelierApp, layout::Symbol) =
     AtelierApp(app.pages; app.title, app.subtitle, layout, app.themes, app.dark_mode, app.css,
-               app.status, app.version, app.header, app.menus, app.toolbar, app.layout_switch, app.keep_pages)
+               app.status, app.version, app.header, app.menus, app.toolbar, app.layout_switch, app.keep_pages, app.log)
 
 page(app::AtelierApp, id) = app.pages[something(findfirst(p -> p.id == id, app.pages), 1)]
 
@@ -258,7 +261,8 @@ function app_view(app::AtelierApp, start = first(app.pages).id; native = false)
             statusbar = DOM.div(layout == :sidebar || isempty(app.status) ? DOM.span("Backend: Julia $(Base.VERSION)") :
                                     DOM.span(DOM.span(; class = "at-status-dot"), app.status),
                                 DOM.span(map(p -> p.title, pg)),
-                                DOM.span(app.version; class = "right"); class = "at-statusbar"),
+                                DOM.span(app.version; class = "right"),
+                                app.log === nothing ? DOM.span() : log_badge(session, ctx, app.log); class = "at-statusbar"),
             current, theme, pg)
         css = join((font_face_css(t) for t in app.themes), "\n") * "\n" *
               css_root(first(app.themes)) * "\n" * KIT_CSS * "\n" * app.css

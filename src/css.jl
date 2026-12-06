@@ -259,6 +259,25 @@ table.at-data tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--primary); 
   border-top: 1px solid var(--border); background: var(--surface); font-size: 12px;
   color: var(--muted); }
 .at-statusbar .right { margin-left: auto; }
+/* Log: badge in the status bar, drawer above it, table of messages */
+.at-log-badge { border: 1px solid var(--border); background: var(--surface); color: var(--muted); border-radius: 10px;
+  padding: 0 8px; font: 500 11px/18px var(--font); cursor: pointer; }
+.at-log-badge.warn { color: var(--warn); border-color: var(--warn); }
+.at-log-badge.error { color: white; background: var(--danger); border-color: var(--danger); }
+.at-log-drawer { display: none; position: fixed; right: 16px; bottom: 34px; width: min(900px, 80vw); z-index: 50;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.18); color: var(--text); }
+.at-log-drawer.open { display: block; }
+.at-log-drawer-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px;
+  border-bottom: 1px solid var(--border); }
+.at-log-head { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 6px 12px; }
+.at-log-list { overflow-y: auto; font: 12px/1.4 ui-monospace, Menlo, monospace; padding: 0 12px 8px; }
+.at-log-row { display: grid; grid-template-columns: 64px 48px 140px 1fr; gap: 8px; padding: 2px 0;
+  border-bottom: 1px solid var(--border); white-space: pre-wrap; word-break: break-word; }
+.at-log-row .src { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.at-log-row.warn .lv { color: var(--warn); }
+.at-log-row.error .lv { color: var(--danger); font-weight: 600; }
+.at-log-row.error .msg { color: var(--danger); }
 
 /* Wordmark for themes without a logo */
 .at-wordmark { display: flex; align-items: center; gap: 10px; color: var(--primary); font-size: 20px; white-space: nowrap;
