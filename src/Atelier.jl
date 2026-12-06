@@ -35,7 +35,7 @@ export row, column, grid, checkbox, radio, numberinput, tabs, modal, hovertip, T
 export FileData, openbutton, savebutton, send_download, pick_file, pick_files, pick_folder, pick_save_path
 export keymap, shortcut_label, menu, copy_to_clipboard
 export Column, datatable, TreeNode, tree, accordion, splitter, contextmenu
-export knob, gauge, lamp, readout, levelmeter, scope, WizardStep, wizard, sortablelist
+export knob, gauge, lamp, readout, levelmeter, scope, WizardStep, wizard, sortablelist, transport
 # Layout components of BonitoWidgets.jl; they take their colors from the Atelier theme.
 export Workspace, Panel, tabgroup, hsplit, vsplit, floatpanel, workspacelayout, SplitContainer,
        FloatingWindow, InfiniteList

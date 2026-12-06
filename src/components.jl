@@ -39,6 +39,7 @@ const ICON_PATHS = Dict(
     :play     => ["M6 4l14 8-14 8z"],
     :pause    => ["M7 4h3v16H7zM14 4h3v16h-3z"],
     :record   => ["M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12z"],
+    :stop     => ["M6 6h12v12H6z"],
     :snap     => ["M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"],
     :check    => ["M5 12l5 5L20 7"],
     :x        => ["M6 6l12 12M18 6L6 18"],
@@ -223,6 +224,40 @@ Button that notifies `clicked` on every click. `class` adds a variant (`"at-btn 
 function button(label, clicked::Observable; class = "at-btn", ic = nothing, title = "", disabled = false)
     return disable(DOM.button(ic === nothing ? DOM.span() : icon(ic), label; class, title,
                               onclick = js"event => $(clicked).notify(true)"), disabled)
+end
+
+"""
+    transport(running::Observable{Bool}, recording::Observable{Bool}; counter = nothing)
+
+Tape-recorder controls for a live acquisition: ▶ Play starts (stays pressed while running),
+■ Stop ends recording and running, ● Rec records (and starts playing if stopped, like Rec+Play on
+a cassette deck); pressing Rec again ends the recording and keeps playing. `counter` is any
+content shown next to the buttons, e.g. an Observable string with time and frame number.
+"""
+function transport(running::Observable{Bool}, recording::Observable{Bool}; counter = nothing)
+    play = Observable(false); stop = Observable(false); rec = Observable(false)
+    on(_ -> (running[] || (running[] = true)), play)
+    on(stop) do _
+        recording[] && (recording[] = false)
+        running[] && (running[] = false)
+    end
+    on(rec) do _
+        if recording[]
+            recording[] = false
+        else
+            running[] || (running[] = true)
+            recording[] = true
+        end
+    end
+    btn(ic, label, clicked, cls) = DOM.button(icon(ic), DOM.span(label); class = cls, title = label,
+                                              onclick = js"event => $(clicked).notify(true)")
+    return DOM.div(
+        DOM.div(btn(:play, "Play", play, map(r -> r ? "at-tp-btn play on" : "at-tp-btn play", running)),
+                btn(:stop, "Stop", stop, map(r -> r ? "at-tp-btn" : "at-tp-btn on-stop", running)),
+                btn(:record, "Rec", rec, map(r -> r ? "at-tp-btn rec on" : "at-tp-btn rec", recording));
+                class = "at-tp-keys"),
+        counter === nothing ? DOM.span() : DOM.div(counter; class = "at-tp-counter");
+        class = "at-transport")
 end
 
 """
