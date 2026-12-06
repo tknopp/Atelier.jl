@@ -127,6 +127,8 @@ end
                menus = nothing, toolbar = nothing)
 
 - `layout`: the frame around the pages (see `LAYOUTS`):
+  - `:activitybar`: a narrow column of page icons on the left and a slim title bar, as in VS Code
+    or Teams; leaves the most room for the content
   - `:sidebar`: navigation column on the left, as in instrument software with many views
   - `:topnav`: navigation bar at the top, as on a web site
   - `:menubar`: menu bar, toolbar and page tabs, as in a classic desktop program
@@ -167,7 +169,7 @@ struct AtelierApp
 end
 
 """Frames an `AtelierApp` can be shown in; see its `layout` keyword."""
-const LAYOUTS = (:sidebar, :topnav, :menubar, :single)
+const LAYOUTS = (:activitybar, :sidebar, :topnav, :menubar, :single)
 
 function AtelierApp(pages; title, subtitle = "", layout = :sidebar, themes = [theme_neutral()],
                     dark_mode = true, css = "", status = "", version = "", header = nothing,
@@ -242,7 +244,7 @@ function app_view(app::AtelierApp, start = first(app.pages).id; native = false)
                        title = "Light / dark", onclick = js"event => $(darkmode).notify(!$(darkmode).value)")
         # The bar layouts have little room, and with the layout switch the header gets crowded:
         # theme and layout become drop-downs then.
-        compact = layout in (:topnav, :menubar) || app.layout_switch
+        compact = layout in (:topnav, :menubar, :activitybar) || app.layout_switch
         themes_el = length(app.themes) < 2 ? DOM.span() :
             compact ? select(session, theme_id, [t.id => t.label for t in app.themes]; class = "at-input compact-select themes") :
                       DOM.span(DOM.span("Theme"), segmented(theme_id, [t.id => t.label for t in app.themes]);
@@ -354,6 +356,28 @@ end
 
 menus_row(parts) = isempty(parts.menus) ? DOM.span() : DOM.div(parts.menus...; class = "at-menus")
 toolbar_row(parts) = parts.toolbar === nothing ? DOM.span() : DOM.div(parts.toolbar; class = "at-apptoolbar")
+
+function frame(::Val{:activitybar}, app, parts)
+    groups = unique(p.group for p in app.pages)
+    items = Any[]
+    for (k, g) in enumerate(groups)
+        k > 1 && push!(items, DOM.div(; class = "at-ab-sep"))
+        for p in app.pages
+            p.group == g || continue
+            push!(items, DOM.div(icon(p.icon); title = isempty(g) ? p.title : "$(p.title) ($g)",
+                                 class = map(c -> c == p.id ? "at-ab-item active" : "at-ab-item", parts.current),
+                                 onclick = js"event => $(parts.current).notify($(p.id))"))
+        end
+    end
+    bar = DOM.div(items..., DOM.div(; class = "spacer"); class = "at-activitybar")
+    pg = parts.pg
+    top = DOM.div(DOM.span(app.title; class = "at-tb-app"),
+                  DOM.span(map(p -> p.title, pg); class = "at-tb-page"),
+                  DOM.span(map(p -> p.lede, pg); class = "at-tb-lede"),
+                  DOM.span(; class = "at-grow"), menus_row(parts), parts.extra, parts.switcher; class = "at-titlebar")
+    return DOM.div(top, bar, DOM.div(toolbar_row(parts), parts.content; class = "at-main"), parts.statusbar;
+                   class = "at-app at-layout-activitybar")
+end
 
 function frame(::Val{:sidebar}, app, parts)
     header = DOM.div(parts.titles, menus_row(parts), parts.extra, parts.switcher; class = "at-header")

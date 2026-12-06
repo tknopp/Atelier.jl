@@ -234,6 +234,31 @@ function theme_uzl(; logo = nothing)
 end
 
 """
+Fraunhofer IMTE: Fraunhofer green (`#179C7D`) for controls, Fraunhofer blue (`#005B7F`) for headings,
+accents and the navigation, orange (`#F58220`) for warnings, after the colours of the Fraunhofer
+Office theme. Font Frutiger where installed (licensed, not part of this package), else Arial. Pass
+the logo file as `logo`; it is not part of this package.
+"""
+function theme_imte(; logo = nothing)
+    P = (primary = "#179C7D", primary_dark = "#127D64", primary_darker = "#0D5E4B",
+         primary_light = "#74C4B1", primary_lighter = "#B9E1D8", primary_lightest = "#E8F5F2",
+         accent = "#005B7F", accent_dark = "#004666", accent_light = "#7FADBF",
+         accent_lighter = "#BFD6DF", accent_lightest = "#E5EFF3",
+         heading = "#005B7F", text = "#1A1A1A", text_2 = "#4C636F", text_3 = "#A6BBC8", muted = "#4C636F",
+         neutral = "#A6BBC8", border = "#D3DDE3", divider = "#EDF1F4", surface = "#FFFFFF", surface_2 = "#F5F7F8",
+         warn = "#F58220", warn_dark = "#B85E12", warn_bg = "#FEF0E4",
+         danger = "#9E1C22", danger_dark = "#73141A", danger_bg = "#F6E6E7", highlight = "#39C1CD",
+         sidebar_bg = "#005B7F", sidebar_fg = "#FFFFFF", sidebar_hover = "#004666", sidebar_mark = "#B2D235",
+         logo_bg = "#FFFFFF",
+         viewer_bg = "#0B2530", viewer_fg = "#DDE8EC", viewer_dim = "#8AA3AE", viewer_line = "#1F3E4B",
+         viewer_rec = "#FF5A6A", viewer_on = "#179C7D")
+    return AtelierTheme("imte", "IMTE"; palette = P, logo,
+        series = [P.accent, P.primary, P.warn, "#008598", P.danger, "#B2D235", "#39C1CD", P.neutral],
+        signal_colormap = [P.accent_dark, P.accent, P.accent_lighter, "#FFFFFF", P.primary_lighter, P.primary, P.primary_darker],
+        font_family = "\"Frutiger LT Com\", Frutiger, Arial, Helvetica, sans-serif")
+end
+
+"""
 Hamburg University of Technology: TUHH turquoise (`#00C1D4`, as in the logo) for markers and
 highlights, a darker turquoise for controls (white text needs the contrast) and TUHH blue
 (`#6BC1BB`, darkened) as accent. Further shades are derived; system fonts. Pass the logo

@@ -20,6 +20,27 @@ input, select, textarea, button { font-family: var(--font); }
 .at-app.at-layout-menubar { --chrome-h: 150px; }
 .at-app.at-layout-single { --chrome-h: 112px; }
 .at-app:not(.at-layout-sidebar) > .at-statusbar { flex: none; height: 28px; }
+/* Activity bar (VS Code-like): icon column, slim title bar, status bar across the window */
+.at-app.at-layout-activitybar { display: grid; grid-template-columns: 48px 1fr; grid-template-rows: 40px 1fr 24px;
+  --chrome-h: 64px; }
+.at-layout-activitybar > .at-titlebar { grid-column: 1 / 3; display: flex; align-items: center; gap: 14px;
+  padding: 0 12px 0 14px; background: var(--surface); border-bottom: 1px solid var(--border); min-width: 0; }
+.at-titlebar .at-tb-app { font-weight: 700; color: var(--primary); white-space: nowrap; }
+.at-titlebar .at-tb-page { font-weight: 600; color: var(--heading); white-space: nowrap; }
+.at-titlebar .at-tb-lede { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; min-width: 0; }
+.at-titlebar .at-switcher { gap: 8px; }
+.at-activitybar { background: var(--sidebar-bg); display: flex; flex-direction: column; align-items: stretch;
+  padding: 4px 0; overflow-y: auto; }
+.at-activitybar .spacer { flex: 1; }
+.at-ab-item { height: 44px; display: flex; align-items: center; justify-content: center; cursor: pointer;
+  color: var(--sidebar-fg); opacity: .62; border-left: 2px solid transparent; }
+.at-ab-item:hover { opacity: 1; }
+.at-ab-item.active { opacity: 1; border-left-color: var(--sidebar-mark); }
+.at-ab-item svg { width: 22px; height: 22px; }
+.at-ab-sep { height: 1px; margin: 6px 10px; background: var(--sidebar-fg); opacity: .2; }
+.at-layout-activitybar > .at-main { min-height: 0; }
+.at-layout-activitybar > .at-statusbar { grid-column: 1 / 3; height: 24px; font-size: 12px; }
 /* Sidebar */
 .at-sidebar { grid-row: 1 / 3; background: var(--sidebar-bg); color: var(--sidebar-fg); display: flex;
   flex-direction: column; padding: 0 0 12px; overflow-y: auto; }
