@@ -278,7 +278,8 @@ end
 """
     range_slider(session, lo, hi, range)
 
-Two-thumb slider for an interval `lo ≤ hi` (both `Observable{Int}`).
+Two-thumb slider for an interval `lo ≤ hi` (both `Observable{Int}`). Dragging the bar between the
+thumbs moves the whole interval and keeps its width.
 """
 function range_slider(session, lo::Observable{Int}, hi::Observable{Int}, range; disabled = false)
     a, b = first(range), last(range)
@@ -291,10 +292,28 @@ function range_slider(session, lo::Observable{Int}, hi::Observable{Int}, range; 
     in_hi = DOM.input(; type = "range", min = a, max = b, step = step(range), value = hi[],
         oninput = js"""event => { const v = parseInt(event.target.value);
             const l = $(lo).value; if (v < l) { event.target.value = l; return; } $(hi).notify(v); }""")
+    # the bar between the thumbs: drag to shift the interval (the thumbs stay on top of it)
+    st = step(range)
+    grip = DOM.div(; class = "grip",
+                   style = map((l, h) -> "left: $(pct(l))%; right: $(100 - pct(h))%", lo, hi),
+                   onpointerdown = js"""event => {
+        const g = event.currentTarget, w = g.parentElement.getBoundingClientRect().width;
+        const x0 = event.clientX, l0 = $(lo).value, h0 = $(hi).value;
+        g.setPointerCapture(event.pointerId); g.classList.add("dragging");
+        const move = e => {
+            let d = Math.round((e.clientX - x0) / w * ($(b) - $(a)) / $(st)) * $(st);
+            d = Math.max($(a) - l0, Math.min($(b) - h0, d));
+            if (l0 + d !== $(lo).value) { if (d > 0) { $(hi).notify(h0 + d); $(lo).notify(l0 + d); }
+                                          else { $(lo).notify(l0 + d); $(hi).notify(h0 + d); } }
+        };
+        const up = e => { g.releasePointerCapture(e.pointerId); g.classList.remove("dragging");
+                          g.removeEventListener("pointermove", move); g.removeEventListener("pointerup", up); };
+        g.addEventListener("pointermove", move); g.addEventListener("pointerup", up);
+        event.preventDefault(); }""")
     return OnRender() do s
         onjs(s, lo, js"v => { const e = $(in_lo); if (e && +e.value !== v) e.value = v; }")
         onjs(s, hi, js"v => { const e = $(in_hi); if (e && +e.value !== v) e.value = v; }")
-        disable(DOM.div(DOM.div(; class = "track"), fill, in_lo, in_hi; class = "at-range2"), disabled)
+        disable(DOM.div(DOM.div(; class = "track"), fill, grip, in_lo, in_hi; class = "at-range2"), disabled)
     end
 end
 

@@ -120,6 +120,8 @@ input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px va
 .at-range2 .track, .at-range2 .fill { position: absolute; top: 10px; height: 4px; border-radius: 2px; }
 .at-range2 .track { left: 0; right: 0; background: var(--border); }
 .at-range2 .fill { background: var(--primary); }
+.at-range2 .grip { position: absolute; top: 0; height: 24px; z-index: 1; cursor: grab; touch-action: none; }
+.at-range2 .grip.dragging { cursor: grabbing; }
 .at-range2 input[type=range] { position: absolute; left: 0; top: 0; margin: 10px 0; background: none;
   pointer-events: none; }
 .at-range2 input[type=range]::-webkit-slider-thumb { pointer-events: auto; position: relative; z-index: 2; }
