@@ -79,7 +79,7 @@ input, select, textarea, button { font-family: var(--font); }
 .at-header h1 { margin: 2px 0 0; font-size: 28px; line-height: 36px; font-weight: 600;
   color: var(--heading); }
 .at-lede { margin: 2px 0 0; font-size: 15px; color: var(--muted); max-width: 900px; }
-.at-content { padding: 24px 32px 32px; flex: 1; position: relative; }
+.at-content { padding: 24px 32px 32px; flex: 1; position: relative; --content-pad: 56px; }
 /* Pages not shown keep their full size, so figures inside measure real dimensions. */
 .at-page-hidden { position: absolute; inset: 0; padding: inherit; box-sizing: border-box;
   visibility: hidden; pointer-events: none; overflow: hidden; }
@@ -593,7 +593,7 @@ table.at-data tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--primary); 
 .at-mb-tab svg { width: 15px; height: 15px; }
 .at-mb-tab:hover { color: var(--heading); }
 .at-mb-tab.active { background: var(--surface-2); border-color: var(--border); color: var(--heading); font-weight: 500; }
-.at-layout-menubar > .at-main > .at-content { padding: 20px 24px 24px; }
+.at-layout-menubar > .at-main > .at-content { padding: 20px 24px 24px; --content-pad: 44px; }
 
 .at-menus { display: flex; gap: 4px; align-items: center; }
 .at-switcher { flex: none; gap: 10px; }
@@ -601,6 +601,30 @@ select.at-input.compact-select { width: auto; height: 30px; padding: 0 28px 0 10
 .at-menubar select.at-input.compact-select { height: 26px; line-height: 24px; font-size: 12px; background-color: var(--surface); }
 .at-topnav .at-tn-links { min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .at-topnav .at-tn-links::-webkit-scrollbar { display: none; }
+
+/* Density :compact (class at-compact around the app): narrow margins, panels with a one-line head,
+   smaller controls. --content-pad is the vertical padding of .at-content. */
+.at-compact .at-main > .at-content { padding: 8px 12px 10px; --content-pad: 18px; }
+.at-compact .at-panel-head { padding: 3px 8px; min-height: 0; border-bottom: none; font-size: 13px; letter-spacing: 0;
+  text-transform: none; color: var(--text); font-weight: 600; }
+.at-compact .at-panel-body { padding: 8px 10px; }
+.at-compact .at-panel-body.tight { padding: 6px 8px; }
+.at-compact .at-field { margin-bottom: 10px; }
+.at-compact .at-cols, .at-compact .at-workspace { gap: 12px; }
+.at-compact .at-tabbar { margin-bottom: 8px; }
+.at-compact .at-tab { padding: 4px 12px; }
+.at-compact .at-field-label { font-size: 13px; margin-bottom: 2px; }
+.at-compact .at-field-hint { margin-top: 2px; }
+.at-compact .at-btn:not(.at-small) { height: 30px; font-size: 14px; line-height: 20px; padding: 3px 10px; }
+.at-compact .at-input { padding: 4px 8px; font-size: 14px; }
+.at-compact select.at-input:not(.compact-select) { padding: 4px 32px 4px 8px; font-size: 14px; }
+.at-compact .at-num { height: 30px; }
+.at-compact .at-num-field { font-size: 14px; }
+.at-compact .at-num-btn { width: 26px; font-size: 15px; }
+.at-compact .at-seg button { font-size: 13px; line-height: 18px; padding: 4px 10px; }
+.at-compact .at-kv { gap: 2px 12px; font-size: 13px; }
+.at-compact table.at-data th { padding: 4px 10px; font-size: 11px; }
+.at-compact table.at-data td { padding: 3px 10px; font-size: 13px; }
 
 /* BonitoWidgets components read --bw-* variables. They point to the theme variables here, so the
    components follow theme and dark mode; :root:root outranks the defaults BonitoWidgets ships. */

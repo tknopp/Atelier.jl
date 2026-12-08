@@ -111,6 +111,17 @@ using Atelier: Observable, TOKENS, logo_uri, font_face_css, DOM, Bonito
             close(server)
         end
         @test occursin("--primary", sprint(show, atelier_style(theme_uzl())))
+        @test_throws ArgumentError AtelierApp(pages; title = "T", density = :tiny)
+        compact = AtelierApp(pages; title = "T", layout = :activitybar, density = :compact)
+        @test with_layout(compact, :sidebar).density == :compact
+        server = serve(compact; port = Atelier.free_port())
+        try
+            body = String(HTTP.get(Bonito.online_url(server, "/")).body)
+            @test occursin("at-compact", body)
+            @test !occursin("This view failed to load", body)
+        finally
+            close(server)
+        end
     end
 
     @testset "pages render" begin

@@ -124,7 +124,7 @@ end
 """
     AtelierApp(pages; title, subtitle = "", layout = :sidebar, themes = [theme_neutral()],
                dark_mode = true, css = "", status = "", version = "", header = nothing,
-               menus = nothing, toolbar = nothing)
+               menus = nothing, toolbar = nothing, density = :regular)
 
 - `layout`: the frame around the pages (see `LAYOUTS`):
   - `:activitybar`: a narrow column of page icons on the left and a slim title bar, as in VS Code
@@ -149,6 +149,9 @@ end
   warning and error counts, and a click opens the messages
 - `keep_pages`: how many visited pages stay in place; the one shown longest ago is dropped
   beyond that. Each WebGL figure holds a browser context, and browsers allow about 16.
+- `density`: `:regular`, or `:compact` for dense instruments: narrow page margins, panels with a
+  one-line head, smaller controls and tables. Views that fill the window subtract
+  `var(--content-pad)`, the vertical padding of the page content, in either density.
 """
 struct AtelierApp
     pages::Vector{AtelierPage}
@@ -166,24 +169,31 @@ struct AtelierApp
     layout_switch::Bool
     keep_pages::Int
     log::Union{Nothing, LogBuffer}
+    density::Symbol
 end
 
 """Frames an `AtelierApp` can be shown in; see its `layout` keyword."""
 const LAYOUTS = (:activitybar, :sidebar, :topnav, :menubar, :single)
 
+"""Spacings an `AtelierApp` can use; see its `density` keyword."""
+const DENSITIES = (:regular, :compact)
+
 function AtelierApp(pages; title, subtitle = "", layout = :sidebar, themes = [theme_neutral()],
                     dark_mode = true, css = "", status = "", version = "", header = nothing,
-                    menus = nothing, toolbar = nothing, layout_switch = false, keep_pages = 6, log = nothing)
+                    menus = nothing, toolbar = nothing, layout_switch = false, keep_pages = 6, log = nothing,
+                    density = :regular)
     layout in LAYOUTS || throw(ArgumentError("layout must be one of $(join(LAYOUTS, ", ")), got :$layout"))
+    density in DENSITIES || throw(ArgumentError("density must be one of $(join(DENSITIES, ", ")), got :$density"))
     pages = pages isa AtelierPage ? [pages] : collect(AtelierPage, pages)
     return AtelierApp(pages, title, subtitle, collect(AtelierTheme, themes), dark_mode, css, status, version,
-                      header, layout, menus, toolbar, layout_switch, max(1, keep_pages), log)
+                      header, layout, menus, toolbar, layout_switch, max(1, keep_pages), log, density)
 end
 
 """Same app in another layout, e.g. `with_layout(app, :menubar)`."""
 with_layout(app::AtelierApp, layout::Symbol) =
     AtelierApp(app.pages; app.title, app.subtitle, layout, app.themes, app.dark_mode, app.css,
-               app.status, app.version, app.header, app.menus, app.toolbar, app.layout_switch, app.keep_pages, app.log)
+               app.status, app.version, app.header, app.menus, app.toolbar, app.layout_switch, app.keep_pages, app.log,
+               app.density)
 
 page(app::AtelierApp, id) = app.pages[something(findfirst(p -> p.id == id, app.pages), 1)]
 
@@ -268,7 +278,7 @@ function app_view(app::AtelierApp, start = first(app.pages).id; native = false)
             current, theme, pg)
         css = join((font_face_css(t) for t in app.themes), "\n") * "\n" *
               css_root(first(app.themes)) * "\n" * KIT_CSS * "\n" * app.css
-        return DOM.div(DOM.style(css), frame(Val(layout), app, parts))
+        return DOM.div(DOM.style(css), frame(Val(layout), app, parts); class = app.density == :compact ? "at-compact" : "")
     end
 end
 

@@ -43,6 +43,11 @@ AtelierApp(pages; title = "My Lab", layout = :menubar,
 the same app in another frame. For demos, `layout_switch = true` adds buttons that reload the app
 in another layout (`?layout=menubar` in the URL).
 
+`density = :compact` suits dense instruments that should fit one screen: narrow page margins,
+panels with a one-line head, smaller buttons, inputs and tables. A view that fills the window
+takes its height as `calc(100vh - var(--chrome-h) - var(--content-pad))`; both variables follow
+layout and density.
+
 Without any frame, `atelier_style(theme)` brings the Atelier styles into an arbitrary Bonito app,
 so that the widgets can be used on their own:
 
