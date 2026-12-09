@@ -10,6 +10,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--surfac
   font-family: var(--font); font-size: 16px; line-height: 24px; color: var(--text);
   -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
 input, select, textarea, button { font-family: var(--font); }
+/* the app chrome cannot be selected; the text of the pages and of the log can (e.g. to copy an error
+   message), except controls, so that clicking and dragging them selects nothing */
+.at-content, .at-log-list { user-select: text; -webkit-user-select: text; }
+.at-content button, .at-content .at-seg, .at-content .at-gutter { user-select: none; -webkit-user-select: none; }
 /* Layouts. --chrome-h is the height of the frame around the content; heights of figures and
    workspaces that fill the window subtract it. */
 .at-app { height: 100vh; --chrome-h: 144px; }
