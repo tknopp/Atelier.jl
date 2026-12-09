@@ -149,14 +149,16 @@ panel(title, body...; extra = nothing, class = "") =
 body(children...; class = "") = DOM.div(children...; class = "at-panel-body $class")
 
 """
-    field(label, children...; value, hint, error)
+    field(label, children...; value, hint, help, error)
 
-Labelled form row. `value` is shown right of the label, `hint` below the input. `error` is an
-`Observable{String}` (e.g. from `validation`): while it is not empty, the message replaces the
-hint and the input is marked invalid.
+Labelled form row. `value` is shown right of the label, `hint` below the input. `help` is an
+explanation shown as the tooltip of the row (the label is underlined dotted); prefer it to `hint`
+for anything that is not needed at every glance. `error` is an `Observable{String}` (e.g. from
+`validation`): while it is not empty, the message replaces the hint and the input is marked invalid.
 """
-function field(label, children...; value = nothing, hint = nothing, error = nothing)
-    head = DOM.div(DOM.span(label), value === nothing ? DOM.span() : DOM.span(value; class = "at-field-value");
+function field(label, children...; value = nothing, hint = nothing, help = nothing, error = nothing)
+    lab = help === nothing ? DOM.span(label) : DOM.span(label; class = "at-has-help", title = help)
+    head = DOM.div(lab, value === nothing ? DOM.span() : DOM.span(value; class = "at-field-value");
                    class = "at-field-label")
     hint_el = hint === nothing ? DOM.span() : DOM.div(hint; class = "at-field-hint")
     error === nothing && return DOM.div(head, children..., hint_el; class = "at-field")
@@ -348,9 +350,9 @@ function segmented(value::Observable{String}, options; block = false, disabled =
     return disable(DOM.div(btns...; class = block ? "at-seg block" : "at-seg"), disabled)
 end
 
-"""On/off toggle bound to `value`."""
-function switch(value::Observable{Bool}, label; disabled = false)
-    return disable(DOM.div(DOM.span(label), DOM.span(; class = "knob");
+"""On/off toggle bound to `value`; `help` is its tooltip."""
+function switch(value::Observable{Bool}, label; disabled = false, help = "")
+    return disable(DOM.div(DOM.span(label), DOM.span(; class = "knob"); title = help,
                            class = map(v -> v ? "at-switch on" : "at-switch", value),
                            onclick = js"event => $(value).notify(!$(value).value)"), disabled)
 end

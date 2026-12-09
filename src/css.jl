@@ -119,6 +119,7 @@ input, select, textarea, button { font-family: var(--font); }
 /* Form fields */
 .at-field { margin-bottom: 18px; }
 .at-field:last-child { margin-bottom: 0; }
+.at-has-help { cursor: help; text-decoration: underline dotted var(--muted); text-underline-offset: 3px; }
 .at-field-label { display: flex; justify-content: space-between; font-size: 14px; font-weight: 500;
   color: var(--heading); margin-bottom: 6px; }
 .at-field-value { font-variant-numeric: tabular-nums; color: var(--primary); font-weight: 600; }
