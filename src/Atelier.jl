@@ -9,7 +9,8 @@ window or in the browser.
 """
 module Atelier
 
-using Bonito, WGLMakie, Webviews, Sockets
+using Bonito, WGLMakie, Sockets
+import Electron
 using Bonito: DOM, SVG, onjs, Observables
 using Base64: base64encode, base64decode
 using InteractiveUtils: clipboard

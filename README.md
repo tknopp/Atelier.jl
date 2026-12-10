@@ -9,8 +9,8 @@ both ways to Observables. Atelier sits on [Bonito](https://github.com/SimonDanis
 (DOM, sessions, server), [BonitoWidgets](https://github.com/SimonDanisch/BonitoWidgets.jl)
 (dockable workspace, splits, floating windows) and
 [WGLMakie](https://docs.makie.org/stable/explanations/backends/wglmakie) (plots in the page), and
-opens apps in a native window through Webviews.jl or serves them to a
-browser.
+opens apps in a native window through [Electron.jl](https://github.com/davidanthoff/Electron.jl)
+(its own Chromium, independent of the system's web view) or serves them to a browser.
 
 ![Front panel of the widget gallery](docs/src/assets/screens/theme-neutral-dark.jpg)
 

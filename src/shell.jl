@@ -1,5 +1,5 @@
 # App shell: sidebar navigation with grouped pages, header, status bar, theme switcher, one
-# route per page, and a native window through Webviews.
+# route per page, and a native window through Electron.
 
 """
     AtelierPage(id, group, title, lede, icon, build)
@@ -466,28 +466,18 @@ function free_port()
     return Int(port)
 end
 
-"""Open the app in a native window (system web view); blocks until the window is closed."""
+"""Open the app in a native window (Electron); blocks until the window is closed."""
 function run_window(app::AtelierApp; size = (1440, 900))
     server = serve(app; port = free_port(), native = true)
+    eapp = Electron.Application()
     try
-        win = Webview(size; title = app.title)
-        navigate!(win, Bonito.online_url(server, "/"))
-        # End the event loop once the window is closed: on macOS it does not reliably return by
-        # itself when the last window closes.
-        @async begin
-            shown = false
-            while true
-                sleep(0.5)
-                vis = try Webviews.API.is_shown(win) catch; false end
-                vis && (shown = true; continue)
-                if shown
-                    terminate(win)
-                    break
-                end
-            end
+        opts = Dict{String,Any}("width" => size[1], "height" => size[2], "title" => app.title)
+        win = Electron.Window(eapp, Electron.URI(Bonito.online_url(server, "/")); options = opts)
+        while isopen(win) && isopen(eapp)
+            sleep(0.2)
         end
-        run(win)
     finally
+        isopen(eapp) && close(eapp)
         close(server)
     end
     return nothing
