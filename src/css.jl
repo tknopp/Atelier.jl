@@ -34,6 +34,14 @@ input, select, textarea, button { font-family: var(--font); }
 .at-titlebar .at-tb-lede { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; min-width: 0; }
 .at-titlebar .at-switcher { gap: 8px; }
+.at-titlebar.unified { gap: 12px; padding: 0 10px 0 14px; }
+.at-titlebar .at-tb-tools { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.at-titlebar .at-tb-tools .at-btn { height: 28px; font-size: 13px; padding: 0 10px; }
+.at-statusbar .at-switcher { gap: 6px; }
+.at-statusbar select.at-input.compact-select { height: 18px; line-height: 16px; font-size: 11px; padding: 0 22px 0 6px;
+  background-position: calc(100% - 13px) 55%, calc(100% - 9px) 55%; background-size: 4px 4px; }
+.at-statusbar .at-mode-toggle { height: 18px; width: 24px; }
+.at-statusbar .at-mode-toggle svg { width: 12px; height: 12px; }
 .at-activitybar { background: var(--sidebar-bg); display: flex; flex-direction: column; align-items: stretch;
   padding: 4px 0; overflow-y: auto; }
 .at-activitybar .spacer { flex: 1; }

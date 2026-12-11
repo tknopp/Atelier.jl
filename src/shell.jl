@@ -124,7 +124,7 @@ end
 """
     AtelierApp(pages; title, subtitle = "", layout = :sidebar, themes = [theme_neutral()],
                dark_mode = true, css = "", status = "", version = "", header = nothing,
-               menus = nothing, toolbar = nothing, density = :regular)
+               menus = nothing, toolbar = nothing, density = :regular, unified_toolbar = false)
 
 - `layout`: the frame around the pages (see `LAYOUTS`):
   - `:activitybar`: a narrow column of page icons on the left and a slim title bar, as in VS Code
@@ -143,6 +143,8 @@ end
   header in the other layouts
 - `toolbar`: optional `(session, ctx) -> DOM`; a toolbar row below the menu bar in `:menubar`,
   above the page in the other layouts
+- `unified_toolbar`: in `:activitybar`, one row at the top instead of title bar and toolbar: the page
+  name (its description as tooltip), then the toolbar; theme and light/dark move to the status bar
 - `layout_switch`: show buttons that reload the app in another layout (`?layout=…` in the URL);
   meant for demos, page state is lost on the switch
 - `log`: a [`LogBuffer`](@ref) (filled by [`capture_logs!`](@ref)); the status bar then shows the
@@ -170,6 +172,7 @@ struct AtelierApp
     keep_pages::Int
     log::Union{Nothing, LogBuffer}
     density::Symbol
+    unified_toolbar::Bool
 end
 
 """Frames an `AtelierApp` can be shown in; see its `layout` keyword."""
@@ -181,19 +184,19 @@ const DENSITIES = (:regular, :compact)
 function AtelierApp(pages; title, subtitle = "", layout = :sidebar, themes = [theme_neutral()],
                     dark_mode = true, css = "", status = "", version = "", header = nothing,
                     menus = nothing, toolbar = nothing, layout_switch = false, keep_pages = 6, log = nothing,
-                    density = :regular)
+                    density = :regular, unified_toolbar = false)
     layout in LAYOUTS || throw(ArgumentError("layout must be one of $(join(LAYOUTS, ", ")), got :$layout"))
     density in DENSITIES || throw(ArgumentError("density must be one of $(join(DENSITIES, ", ")), got :$density"))
     pages = pages isa AtelierPage ? [pages] : collect(AtelierPage, pages)
     return AtelierApp(pages, title, subtitle, collect(AtelierTheme, themes), dark_mode, css, status, version,
-                      header, layout, menus, toolbar, layout_switch, max(1, keep_pages), log, density)
+                      header, layout, menus, toolbar, layout_switch, max(1, keep_pages), log, density, unified_toolbar)
 end
 
 """Same app in another layout, e.g. `with_layout(app, :menubar)`."""
 with_layout(app::AtelierApp, layout::Symbol) =
     AtelierApp(app.pages; app.title, app.subtitle, layout, app.themes, app.dark_mode, app.css,
                app.status, app.version, app.header, app.menus, app.toolbar, app.layout_switch, app.keep_pages, app.log,
-               app.density)
+               app.density, app.unified_toolbar)
 
 page(app::AtelierApp, id) = app.pages[something(findfirst(p -> p.id == id, app.pages), 1)]
 
@@ -274,6 +277,7 @@ function app_view(app::AtelierApp, start = first(app.pages).id; native = false)
                                     DOM.span(DOM.span(; class = "at-status-dot"), app.status),
                                 DOM.span(map(p -> p.title, pg)),
                                 DOM.span(app.version; class = "right"),
+                                unified(app) ? switcher : DOM.span(),
                                 app.log === nothing ? DOM.span() : log_badge(session, ctx, app.log); class = "at-statusbar"),
             current, theme, pg)
         css = join((font_face_css(t) for t in app.themes), "\n") * "\n" *
@@ -365,6 +369,9 @@ function layout_buttons(app::AtelierApp, layout, compact = false)
 end
 
 menus_row(parts) = isempty(parts.menus) ? DOM.span() : DOM.div(parts.menus...; class = "at-menus")
+# Title bar and toolbar in one row, theme and light/dark in the status bar (`:activitybar` only).
+unified(app::AtelierApp) = app.unified_toolbar && app.layout == :activitybar
+
 toolbar_row(parts) = parts.toolbar === nothing ? DOM.span() : DOM.div(parts.toolbar; class = "at-apptoolbar")
 
 function frame(::Val{:activitybar}, app, parts)
@@ -381,6 +388,13 @@ function frame(::Val{:activitybar}, app, parts)
     end
     bar = DOM.div(items..., DOM.div(; class = "spacer"); class = "at-activitybar")
     pg = parts.pg
+    if unified(app)
+        tools = parts.toolbar === nothing ? DOM.span(; class = "at-grow") : DOM.div(parts.toolbar; class = "at-tb-tools")
+        top = DOM.div(DOM.span(map(p -> p.title, pg); class = "at-tb-page", title = map(p -> p.lede, pg)),
+                      tools, menus_row(parts), parts.extra; class = "at-titlebar unified")
+        return DOM.div(top, bar, DOM.div(parts.content; class = "at-main"), parts.statusbar;
+                       class = "at-app at-layout-activitybar")
+    end
     top = DOM.div(DOM.span(app.title; class = "at-tb-app"),
                   DOM.span(map(p -> p.title, pg); class = "at-tb-page"),
                   DOM.span(map(p -> p.lede, pg); class = "at-tb-lede"),
