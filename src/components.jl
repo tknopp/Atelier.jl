@@ -384,6 +384,7 @@ function figbox(fig; height = "calc(100vh - var(--chrome-h) - 106px)", minheight
         on(s.on_close) do closed
             closed && (Makie.get_scene(fig).events.window_open[] = false)
         end
+        WORKLOAD_FIGURES[] === nothing || push!(WORKLOAD_FIGURES[], fig)
         DOM.div(WGLMakie.WithConfig(fig; resize_to = :parent);
                 style = "width: 100%; height: $height; min-height: $minheight; position: relative;")
     end

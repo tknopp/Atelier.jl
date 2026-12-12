@@ -28,9 +28,11 @@ include("shell.jl")
 include("desktop.jl")
 include("collections.jl")
 include("instruments.jl")
+include("precompile.jl")
 
 export AtelierTheme, theme_neutral, theme_uzl, theme_tuhh, theme_imte, with_logo, dark, makie_theme, viewer_theme, css_vars
-export AtelierPage, ViewContext, AtelierApp, with_layout, atelier_style, app_view, serve, run_window, palette, live_loop, live_flag
+export AtelierPage, ViewContext, AtelierApp, with_layout, atelier_style, app_view, serve, run_window, palette, live_loop, live_flag,
+       precompile_app
 export logerrors, detached, icon, bmp_datauri, svg_datauri, sparkline_uri, figbox
 export panel, body, field, kv, chip, button, slider, range_slider, select, segmented, switch,
        textinput, progressbar
