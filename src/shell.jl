@@ -484,17 +484,18 @@ function free_port()
 end
 
 """
-    run_window(app::AtelierApp; size = (1440, 900), window = nothing)
+    run_window(app::AtelierApp; size = (1440, 900), window = nothing, page = nothing)
 
-Open the app in a native window (Electron); blocks until the window is closed. `window`: an
+Open the app in a native window (Electron), on the page with id `page` (default: the first);
+blocks until the window is closed. `window`: an
 `Electron.Window` that is already open, e.g. a splash screen shown while the packages load; it is
 resized to `size`, centred and shows the app.
 """
-function run_window(app::AtelierApp; size = (1440, 900), window = nothing)
+function run_window(app::AtelierApp; size = (1440, 900), window = nothing, page = nothing)
     server = serve(app; port = free_port(), native = true)
     eapp = window === nothing ? Electron.Application() : window.app
     try
-        url = Bonito.online_url(server, "/")
+        url = Bonito.online_url(server, page === nothing ? "/" : "/" * string(page))
         if window === nothing
             opts = Dict{String,Any}("width" => size[1], "height" => size[2], "title" => app.title)
             win = Electron.Window(eapp, Electron.URI(url); options = opts)
