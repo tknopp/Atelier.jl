@@ -477,6 +477,19 @@ function serve(app::AtelierApp; host = "127.0.0.1", port = 8080, native = false)
     return server
 end
 
+"""
+    set_icon(win::Electron.Window, png::AbstractString)
+
+Show the image `png` as the icon of the window's application: in the Dock on macOS, on the window
+and in the task bar elsewhere. The application keeps its name (the Electron bundle's).
+"""
+function set_icon(win::Electron.Window, png::AbstractString)
+    run(win.app, """{ const p = $(repr(abspath(png)));
+                      if (app.dock) app.dock.setIcon(p);
+                      if (process.platform !== "darwin") BrowserWindow.fromId($(win.id)).setIcon(p); }""")
+    return nothing
+end
+
 function free_port()
     port, sock = listenany(ip"127.0.0.1", 49152)
     close(sock)
@@ -484,14 +497,14 @@ function free_port()
 end
 
 """
-    run_window(app::AtelierApp; size = (1440, 900), window = nothing, page = nothing)
+    run_window(app::AtelierApp; size = (1440, 900), window = nothing, page = nothing, icon = nothing)
 
 Open the app in a native window (Electron), on the page with id `page` (default: the first);
-blocks until the window is closed. `window`: an
-`Electron.Window` that is already open, e.g. a splash screen shown while the packages load; it is
-resized to `size`, centred and shows the app.
+blocks until the window is closed. `window`: an `Electron.Window` that is already open, e.g. a
+splash screen shown while the packages load; it is resized to `size`, centred and shows the app.
+`icon`: path of a PNG for the Dock (macOS) and the window and task bar (Windows, Linux).
 """
-function run_window(app::AtelierApp; size = (1440, 900), window = nothing, page = nothing)
+function run_window(app::AtelierApp; size = (1440, 900), window = nothing, page = nothing, icon = nothing)
     server = serve(app; port = free_port(), native = true)
     eapp = window === nothing ? Electron.Application() : window.app
     try
@@ -505,6 +518,7 @@ function run_window(app::AtelierApp; size = (1440, 900), window = nothing, page 
                           w.setSize($(size[1]), $(size[2])); w.center(); w.setTitle($(repr(app.title))); }""")
             Electron.load(win, Electron.URI(url))
         end
+        icon === nothing || set_icon(win, icon)
         while isopen(win) && isopen(eapp)
             sleep(0.2)
         end
