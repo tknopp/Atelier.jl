@@ -105,7 +105,10 @@ generating_output() = ccall(:jl_generating_output, Cint, ()) == 1
 """Run `f()` every `dt` seconds while the page is shown; it pauses while another page is shown."""
 function live_loop(f, session, ctx::ViewContext, dt)
     alive = live_flag(ctx)
-    generating_output() && return alive          # no background tasks while precompiling
+    if generating_output()                       # no background tasks while precompiling
+        WORKLOAD_LOOPS[] === nothing || push!(WORKLOAD_LOOPS[], f)
+        return alive
+    end
     @async begin
         Bonito.wait_for_ready(session; timeout = 60) == :success || return
         while alive[] && isopen(session)

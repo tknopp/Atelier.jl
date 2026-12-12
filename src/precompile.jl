@@ -3,22 +3,36 @@
 # this off with the preference `precompile_workloads = false` of Atelier (PrecompileTools).
 using PrecompileTools: @setup_workload, @compile_workload
 
-# Figures shown with `figbox` while `precompile_app` runs; `nothing` otherwise.
+# Figures shown with `figbox`, and bodies of `live_loop`s, while `precompile_app` runs; `nothing` otherwise.
 const WORKLOAD_FIGURES = Ref{Union{Nothing, Vector{Any}}}(nothing)
+const WORKLOAD_LOOPS = Ref{Union{Nothing, Vector{Any}}}(nothing)
 
 """
-    precompile_app(app::AtelierApp)
+    precompile_app(app::AtelierApp; steps = 0, before_step = () -> nothing)
 
-Serve every page of `app` once without a browser and serialize each figure the pages show with
-`figbox`, for the `@compile_workload` of a package with an Atelier app. Without a browser WGLMakie
-never serializes a scene, so the figures' plot types would otherwise compile on first display.
+Serve every page of `app` once without a browser, run the bodies of the pages' `live_loop`s `steps`
+times (`before_step()` before each round, e.g. to wait for new data), then serialize each figure the
+pages show with `figbox`. For the `@compile_workload` of a package with an Atelier app: while
+precompiling, `live_loop` starts no task, and WGLMakie serializes a scene only after a browser round
+trip, so without this the live updates and the figures' plot types compile on first use.
 A failure only means less is compiled: it is logged at debug level and never thrown.
 """
-function precompile_app(app::AtelierApp)
+function precompile_app(app::AtelierApp; steps::Integer = 0, before_step = () -> nothing)
     figures = WORKLOAD_FIGURES[] = Any[]
+    loops = WORKLOAD_LOOPS[] = Any[]
     try
         for p in app.pages
             Bonito.serve_workload(app_view(app, p.id))
+        end
+        for _ in 1:steps
+            before_step()
+            for f in loops
+                try
+                    f()
+                catch e
+                    @debug "precompile_app: live loop" exception = (e, catch_backtrace())
+                end
+            end
         end
         for fig in figures
             Makie.second_resolve(fig, :wgl_renderobject)
@@ -28,6 +42,7 @@ function precompile_app(app::AtelierApp)
         @debug "precompile_app" exception = (e, catch_backtrace())
     finally
         WORKLOAD_FIGURES[] = nothing
+        WORKLOAD_LOOPS[] = nothing
     end
     return nothing
 end
@@ -69,6 +84,6 @@ end
                          title = "precompile", layout = :activitybar, unified_toolbar = true,
                          themes = [theme_neutral(), theme_uzl(), theme_tuhh(), theme_imte()], log = LogBuffer(),
                          toolbar = (session, ctx) -> row(button("Toolbar", Observable(false))))
-        precompile_app(app)
+        precompile_app(app; steps = 2)
     end
 end
