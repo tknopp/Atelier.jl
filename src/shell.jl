@@ -483,13 +483,27 @@ function free_port()
     return Int(port)
 end
 
-"""Open the app in a native window (Electron); blocks until the window is closed."""
-function run_window(app::AtelierApp; size = (1440, 900))
+"""
+    run_window(app::AtelierApp; size = (1440, 900), window = nothing)
+
+Open the app in a native window (Electron); blocks until the window is closed. `window`: an
+`Electron.Window` that is already open, e.g. a splash screen shown while the packages load; it is
+resized to `size`, centred and shows the app.
+"""
+function run_window(app::AtelierApp; size = (1440, 900), window = nothing)
     server = serve(app; port = free_port(), native = true)
-    eapp = Electron.Application()
+    eapp = window === nothing ? Electron.Application() : window.app
     try
-        opts = Dict{String,Any}("width" => size[1], "height" => size[2], "title" => app.title)
-        win = Electron.Window(eapp, Electron.URI(Bonito.online_url(server, "/")); options = opts)
+        url = Bonito.online_url(server, "/")
+        if window === nothing
+            opts = Dict{String,Any}("width" => size[1], "height" => size[2], "title" => app.title)
+            win = Electron.Window(eapp, Electron.URI(url); options = opts)
+        else
+            win = window
+            run(eapp, """{ const w = BrowserWindow.fromId($(win.id)); w.setResizable(true);
+                          w.setSize($(size[1]), $(size[2])); w.center(); w.setTitle($(repr(app.title))); }""")
+            Electron.load(win, Electron.URI(url))
+        end
         while isopen(win) && isopen(eapp)
             sleep(0.2)
         end
