@@ -18,7 +18,7 @@ app = AtelierApp(pages; title = "Demo", layout = :activitybar, themes = [theme_i
 # open the window ourselves, to record it while `run_window` shows the app in it
 eapp = Electron.Application()
 win = Electron.Window(eapp, Dict{String,Any}("width" => 900, "height" => 560, "title" => "Demo"))
-@async run_window(app; window = win, size = (900, 560))
+task = @async run_window(app; window = win, size = (900, 560))
 t = time()
 while !occursin("Counter", string(run(win, "document.body ? document.body.innerText : ''"))) && time() - t < 60
     sleep(0.2)
@@ -37,6 +37,7 @@ click!(sc, "Start"; after = 0.8)
 caption!(sc, nothing)
 sleep(1.0)
 stop_screencast!(sc)
-close(eapp)
+close(win)          # run_window returns and closes Electron
+wait(task)
 
 render_screencast(sc, joinpath(@__DIR__, "screencast.mp4"); title = "Demo")
