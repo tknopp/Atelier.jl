@@ -21,6 +21,28 @@ live_loop
 live_flag
 detached
 logerrors
+precompile_app
+```
+
+## Logs
+
+```@docs
+LogBuffer
+capture_logs!
+logview
+```
+
+## Screencasts
+
+```@docs
+Screencast
+start_screencast
+stop_screencast!
+caption!
+pointer!
+click!
+render_screencast
+screencast_capture_js
 ```
 
 ## Themes
@@ -31,6 +53,7 @@ Atelier.TOKENS
 theme_neutral
 theme_uzl
 theme_tuhh
+theme_imte
 with_logo
 dark
 css_vars

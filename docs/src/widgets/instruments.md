@@ -36,6 +36,7 @@ gauge
 lamp
 readout
 levelmeter
+transport
 scope
 WizardStep
 wizard

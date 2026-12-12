@@ -180,4 +180,32 @@ using Atelier: Observable, TOKENS, logo_uri, font_face_css, DOM, Bonito
             end
         end
     end
+    @testset "screencast" begin
+        dir = mktempdir()
+        for (t, w, h) in ((100, 560, 300), (1100, 560, 300), (2100, 1440, 900))
+            write(joinpath(dir, lpad(t, 7, '0') * "_$(w)x$(h).jpg"), "")
+        end
+        write(joinpath(dir, "notes.txt"), "")
+        frames = Atelier.screencast_frames(dir)
+        @test first.(frames) == [100, 1100, 2100]
+        @test frames[3][2:3] == (1440, 900)
+        events = [(kind = :caption, t = 1000.0, text = "Hello"), (kind = :pointer, t = 1500.0, x = 50.0, y = 60.0, duration = 0.5),
+                  (kind = :click, t = 2000.0), (kind = :caption, t = 2500.0, text = "")]
+        st = Atelier.screencast_states(frames, events; fps = 10, hold = 1.0)
+        # starts at the first frame, ends `hold` after the last frame or event
+        @test length(st) == round(Int, ((2500 - 100) / 1000 + 1.0) * 10)
+        @test st[1].src == "file://" * frames[1][4] && st[1].px === nothing && st[1].caption == ""
+        at(ms) = st[round(Int, (ms - 100) / 100) + 1]
+        @test at(1100).caption == "Hello" && 0 < at(1100).captionAlpha < 1 && at(1400).captionAlpha == 1
+        @test at(2000).px == 50.0 && at(2000).py == 60.0 && at(2100).ripple > 0
+        @test at(2100).w == 1440
+        @test at(2700).caption == "Hello" && at(2700).captionAlpha < 1 && at(3000).captionAlpha == 0
+        # with a start command, a terminal types it before the first frame
+        st = Atelier.screencast_states(frames, NamedTuple[]; fps = 10, command = "app")
+        @test st[1].term == 1 && st[1].typed == "" && any(s -> s.typed == "app" && s.term == 1, st)
+        @test st[end].term == 0 && st[end].src == "file://" * frames[3][4]
+        @test Atelier.jsvalue((a = "x\"y", b = nothing, c = true, d = 1.234)) == "{\"a\":\"x\\\"y\",\"b\":null,\"c\":true,\"d\":1.23}"
+        @test occursin("WINDOW_ID", read(joinpath(Atelier.SCREENCAST_DIR, "capture.js"), String))
+        @test !occursin("WINDOW_ID", screencast_capture_js(3, "/tmp/x"))
+    end
 end

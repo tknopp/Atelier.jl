@@ -28,6 +28,7 @@ include("shell.jl")
 include("desktop.jl")
 include("collections.jl")
 include("instruments.jl")
+include("screencast.jl")
 include("precompile.jl")
 
 export AtelierTheme, theme_neutral, theme_uzl, theme_tuhh, theme_imte, with_logo, dark, makie_theme, viewer_theme, css_vars
@@ -42,6 +43,8 @@ export FileData, openbutton, savebutton, send_download, pick_file, pick_files, p
 export keymap, shortcut_label, menu, copy_to_clipboard
 export Column, datatable, TreeNode, tree, accordion, splitter, contextmenu
 export LogBuffer, capture_logs!, logview
+export Screencast, start_screencast, stop_screencast!, caption!, pointer!, click!, render_screencast,
+       screencast_capture_js
 export knob, gauge, lamp, readout, levelmeter, scope, WizardStep, wizard, sortablelist, transport
 # Layout components of BonitoWidgets.jl; they take their colors from the Atelier theme.
 export Workspace, Panel, tabgroup, hsplit, vsplit, floatpanel, workspacelayout, SplitContainer,

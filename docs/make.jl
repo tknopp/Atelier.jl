@@ -22,6 +22,7 @@ makedocs(;
             "Observables and widgets" => "concepts/observables.md",
             "Themes" => "concepts/themes.md",
             "Window or browser" => "concepts/window-vs-browser.md",
+            "Screencasts" => "concepts/screencasts.md",
         ],
         "Widgets" => [
             "Inputs" => "widgets/inputs.md",
