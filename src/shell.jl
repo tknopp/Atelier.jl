@@ -132,7 +132,8 @@ end
 - `layout`: the frame around the pages (see `LAYOUTS`):
   - `:activitybar`: a narrow column of page icons on the left and a slim title bar, as in VS Code
     or Teams; leaves the most room for the content
-  - `:sidebar`: navigation column on the left, as in instrument software with many views
+  - `:sidebar`: navigation column on the left, as in instrument software with many views; a button
+    at its foot collapses it to the page icons
   - `:topnav`: navigation bar at the top, as on a web site
   - `:menubar`: menu bar, toolbar and page tabs, as in a classic desktop program
   - `:single`: one page without navigation, for tools and dashboards
@@ -204,7 +205,7 @@ with_layout(app::AtelierApp, layout::Symbol) =
 page(app::AtelierApp, id) = app.pages[something(findfirst(p -> p.id == id, app.pages), 1)]
 
 function nav_item(p::AtelierPage, current::Observable{String})
-    return DOM.div(icon(p.icon), DOM.span(p.title);
+    return DOM.div(icon(p.icon), DOM.span(p.title); title = p.title,
         class = map(c -> c == p.id ? "at-nav-item active" : "at-nav-item", current),
         onclick = js"event => $(current).notify($(p.id))")
 end
@@ -215,7 +216,7 @@ logo_view(app::AtelierApp, theme) = map(theme) do t
                       DOM.img(; src = uri, alt = t.label, class = "at-logo")
 end
 
-function sidebar(app::AtelierApp, current, theme)
+function sidebar(app::AtelierApp, current, theme, collapsed::Observable{Bool})
     groups = unique(p.group for p in app.pages)
     nav = [DOM.div(DOM.div(g; class = "at-nav-section"),
                    (nav_item(p, current) for p in app.pages if p.group == g)...) for g in groups]
@@ -225,7 +226,10 @@ function sidebar(app::AtelierApp, current, theme)
                 DOM.div(app.subtitle; class = "at-brand-sub"); class = "at-brand"),
         nav...,
         DOM.div(; class = "spacer"),
-        isempty(app.status) ? DOM.span() : DOM.div(DOM.span(; class = "at-status-dot"), app.status; class = "at-device");
+        isempty(app.status) ? DOM.span() : DOM.div(DOM.span(; class = "at-status-dot"), app.status; class = "at-device"),
+        DOM.button(icon(:back); class = "at-collapse",
+                   title = map(c -> c ? "Expand sidebar" : "Collapse sidebar", collapsed),
+                   onclick = js"event => $(collapsed).notify(!$(collapsed).value)");
         class = "at-sidebar")
 end
 
@@ -406,11 +410,14 @@ function frame(::Val{:activitybar}, app, parts)
                    class = "at-app at-layout-activitybar")
 end
 
+# The button at the foot of the sidebar collapses it to a column of page icons.
 function frame(::Val{:sidebar}, app, parts)
     header = DOM.div(parts.titles, menus_row(parts), parts.extra, parts.switcher; class = "at-header")
-    return DOM.div(sidebar(app, parts.current, parts.theme),
+    collapsed = Observable(false)
+    return DOM.div(sidebar(app, parts.current, parts.theme, collapsed),
                    DOM.div(header, toolbar_row(parts), parts.content; class = "at-main"),
-                   parts.statusbar; class = "at-app at-layout-sidebar")
+                   parts.statusbar;
+                   class = map(c -> c ? "at-app at-layout-sidebar collapsed" : "at-app at-layout-sidebar", collapsed))
 end
 
 function frame(::Val{:topnav}, app, parts)

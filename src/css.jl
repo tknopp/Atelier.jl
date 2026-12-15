@@ -72,6 +72,20 @@ input, select, textarea, button { font-family: var(--font); }
   font-weight: 500; }
 .at-nav-item svg, .at-ico svg { width: 18px; height: 18px; flex: none; }
 .at-sidebar .spacer { flex: 1; min-height: 16px; }
+.at-collapse { align-self: flex-end; margin: 8px 12px 0; width: 32px; height: 28px; border: none; border-radius: var(--radius-md);
+  background: transparent; color: var(--sidebar-fg); opacity: .62; cursor: pointer; display: flex;
+  align-items: center; justify-content: center; }
+.at-collapse:hover { opacity: 1; background: var(--sidebar-hover); }
+.at-collapse svg { width: 18px; height: 18px; }
+/* Collapsed sidebar: page icons only, groups separated by lines, page names as tooltips */
+.at-app.at-layout-sidebar.collapsed { grid-template-columns: 56px 1fr; }
+.collapsed .at-logo-box { padding: 0; justify-content: center; }
+.collapsed .at-wordmark span, .collapsed .at-logo, .collapsed .at-brand, .collapsed .at-device,
+.collapsed .at-nav-item span { display: none; }
+.collapsed .at-nav-section { font-size: 0; padding: 0; height: 1px; margin: 8px 10px; background: var(--sidebar-fg); opacity: .2; }
+.collapsed .at-nav-item { justify-content: center; padding: 10px 0; }
+.collapsed .at-nav-item svg { width: 22px; height: 22px; }
+.collapsed .at-collapse { align-self: center; margin: 8px 0 0; transform: rotate(180deg); }
 .at-device { margin: 0 20px; padding: 10px 12px; border-radius: var(--radius-md);
   background: var(--sidebar-hover); font-size: 14px; line-height: 20px; }
 .at-status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%;

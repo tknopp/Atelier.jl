@@ -98,6 +98,7 @@ using Atelier: Observable, TOKENS, logo_uri, font_face_css, DOM, Bonito
                 @test occursin("layout-$layout", body)
                 @test occursin("layout $layout", body)
                 @test !occursin("This view failed to load", body)
+                @test occursin("class=\"at-collapse\"", body) == (layout == :sidebar)
             finally
                 close(server)
             end
