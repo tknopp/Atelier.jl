@@ -33,7 +33,8 @@ AtelierApp(pages; title = "My Lab", layout = :menubar,
 | **`:menubar`** | **`:single`** |
 | ![](../assets/screens/layout-menubar.jpg) | ![](../assets/screens/layout-single.jpg) |
 
-- `:sidebar`: navigation column on the left, for instrument software with many views.
+- `:sidebar`: navigation column on the left, for instrument software with many views. The
+  button at its foot collapses it to the page icons, with the page names as tooltips.
 - `:topnav`: navigation bar at the top, as on a web site; menus sit in the title row.
 - `:menubar`: the classic desktop program with menu bar, toolbar and page tabs. A *View* menu
   listing the pages is added before the last menu (usually *Help*).
